@@ -1,5 +1,5 @@
 # Bilgisayarda (Linux / macOS / Windows-MSYS2 / WSL) simülatör ve testleri derler.
-# Pico için derleme Arduino IDE ile yapılır (firmware/ndn_mesh_node).
+# Kart için derleme: python tools/derle.py (firmware/ndn_mesh_node).
 cmake_minimum_required(VERSION 3.16)
 project(ndn_mesh_pico CXX)
 

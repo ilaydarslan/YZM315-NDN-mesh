@@ -16,13 +16,14 @@ namespace ndnmesh {
 struct Interest;
 struct Data;
 
-// Saat, rastgele sayı ve bellek bilgisi
+// Saat, rastgele sayı, bellek ve kart bilgisi
 class Platform {
  public:
   virtual ~Platform() = default;
   virtual uint32_t nowMs() = 0;
   virtual uint32_t random32() = 0;
   virtual int32_t freeHeap() { return -1; }  // bilinmiyorsa -1
+  virtual const char* boardName() { return "PC"; }  // "PicoWH", "Pico2W" ...
   uint32_t randomBetween(uint32_t lo, uint32_t hi) { return lo + (hi > lo ? random32() % (hi - lo + 1) : 0); }
 };
 

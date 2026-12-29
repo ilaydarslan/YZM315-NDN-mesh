@@ -60,6 +60,9 @@ void Consumer::tick() {
   }
   if (!running_ || !timeReached(now, nextSend_)) return;
   if (cfg_.count != 0 && sent_ >= cfg_.count) {
+    for (const auto& p : pending_) {
+      if (p.used) return;  // son isteklerin yanıtı ya da zaman aşımı bekleniyor
+    }
     running_ = false;
     fw_->emit("APP_DONE", '-', nullptr, 0, kFaceApp, static_cast<int32_t>(received_), cfg_.service);
     return;

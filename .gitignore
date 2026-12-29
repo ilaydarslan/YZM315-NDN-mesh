@@ -1,4 +1,16 @@
+# derleme ve deneme çıktıları
 build/
 __pycache__/
 *.pyc
 sim_*.csv
+testler
+ndn_sim
+*.exe
+
+# Wi-Fi adı ve şifresi (.uf2 dosyalarının içinde de yazar, dist/ bu yüzden depoya girmez)
+firmware/ndn_mesh_node/wifi_ayarlari.h
+dist/
+
+# kişisel notlar, ödev belgesi, ders kaydı dökümü
+CLAUDE.md
+notlar/

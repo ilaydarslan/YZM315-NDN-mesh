@@ -17,6 +17,8 @@
 //   strateji : E, A'nın sıcaklığını 100 kez ister (toplam iletim sayısı için)
 //   ariza    : E sürekli ister; 20. saniyede D'nin kullandığı ara düğüm kapatılır
 //   uzun     : 10 dakika kesintisiz çalışma (İş Paketi 5 kabul ölçütü)
+//   hat      : dört düğüm "komsu" komutlarıyla A-B-C-D hattına çevrilir; B, C, D sırayla
+//              100'er ping ister (dört kartla 1, 2, 3 atlama)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -167,6 +169,7 @@ int main(int argc, char** argv) {
     else if (k == "--cikti") o.out = v;
     else if (k == "--dugum-sayisi") o.nodes = atoi(v.c_str());
   }
+  if (o.scenario == "hat") o.nodes = 4;
   if (o.out.empty()) o.out = "sim_" + o.scenario + ".csv";
   FILE* out = fopen(o.out.c_str(), "w");
   if (out == nullptr) {
@@ -218,6 +221,16 @@ int main(int argc, char** argv) {
   } else if (o.scenario == "uzun") {
     actions.push_back({1000, consumerId, "iste A temp 1000"});
     duration = 601000;
+  } else if (o.scenario == "hat") {
+    // Kartlarda seri porttan yazılacak komutların aynısı.
+    const char* hat[4] = {"komsu B", "komsu AC", "komsu BD", "komsu C"};
+    for (int i = 0; i < 4; ++i) actions.push_back({100, static_cast<char>('A' + i), hat[i]});
+    for (char n = 'A'; n <= 'D'; ++n) actions.push_back({200, n, "dugum kapat"});
+    for (char n = 'A'; n <= 'D'; ++n) actions.push_back({300, n, "dugum ac"});
+    actions.push_back({1000, 'B', "iste A ping 200 100"});
+    actions.push_back({23000, 'C', "iste A ping 200 100"});
+    actions.push_back({45000, 'D', "iste A ping 200 100"});
+    duration = 68000;
   } else {
     fprintf(stderr, "bilinmeyen senaryo: %s\n", o.scenario.c_str());
     return 1;
@@ -246,7 +259,7 @@ int main(int argc, char** argv) {
   Consumer& c = nodes[indexOf(consumerId)]->node.consumer();
   printf("senaryo=%s strateji=%s cs=%s kayip=%.3f tohum=%u dugum=%d\n", o.scenario.c_str(),
          o.learning ? "ogrenme" : "taskin", o.cs.c_str(), o.loss, o.seed, o.nodes);
-  printf("ortama basilan cerceve sayisi=%llu\n", static_cast<unsigned long long>(medium.frames()));
+  printf("ortama basilan cerceve sayisi=%lu\n", static_cast<unsigned long>(medium.frames()));
   printf("tuketici %c: gonderilen=%u alinan=%u zaman_asimi=%u\n", consumerId, c.sent(), c.received(), c.timeouts());
   if (failedNode != 0) printf("ariza: %c dugumu %u ms'de kapatildi\n", failedNode, failAt);
   printf("kayit: %s\n", o.out.c_str());

@@ -28,12 +28,12 @@ void Node::begin(const NodeConfig& cfg) {
   consumer_.begin(&fw_, &platform_);
   consumer_.configure(cfg.consumerCfg);
 
-  char buf[120];
+  char buf[140];
   snprintf(buf, sizeof(buf), "# %s", CsvLog::header());
   out_.writeLine(buf);
-  snprintf(buf, sizeof(buf), "dugum=%c komsular=%s strateji=%s cs=%s uretici=%s", cfg.id,
-           link_.neighbors().list(), fw_.strategy()->name(), cfg.csEnabled ? "acik" : "kapali",
-           cfg.producer ? "evet" : "hayir");
+  snprintf(buf, sizeof(buf), "dugum=%c kart=%s komsular=%s strateji=%s cs=%s uretici=%s", cfg.id,
+           platform_.boardName(), link_.neighbors().list(), fw_.strategy()->name(),
+           cfg.csEnabled ? "acik" : "kapali", cfg.producer ? "evet" : "hayir");
   say(buf);
   if (cfg.producer) {
     Name prefix;
@@ -116,10 +116,11 @@ void Node::setDown(bool down) {
 
 void Node::printStats() {
   const ForwarderStats& s = fw_.stats();
-  char info[180];
+  char info[200];
   snprintf(info, sizeof(info),
-           "pit=%u/%u;fib=%u/%u;cs=%u/%u;rxI=%lu;rxD=%lu;txI=%lu;txD=%lu;drop=%lu;cs_hit=%lu;"
+           "kart=%s;pit=%u/%u;fib=%u/%u;cs=%u/%u;rxI=%lu;rxD=%lu;txI=%lu;txD=%lu;drop=%lu;cs_hit=%lu;"
            "komsu_red=%lu;strateji=%s;cs=%s",
+           platform_.boardName(),
            static_cast<unsigned>(fw_.pit().used()), static_cast<unsigned>(fw_.pit().capacity()),
            static_cast<unsigned>(fw_.fib().used()), static_cast<unsigned>(fw_.fib().capacity()),
            static_cast<unsigned>(fw_.cs().used()), static_cast<unsigned>(fw_.cs().capacity()),

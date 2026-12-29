@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="800" height="440" rx="12" fill="#ffffff"/>
+  <!-- Wi-Fi bağlantıları -->
+  <g stroke="#2563eb" stroke-width="2" stroke-dasharray="6 5" fill="none">
+    <path d="M400 92 L110 178"/><path d="M400 92 L290 178"/><path d="M400 92 L510 178"/><path d="M400 92 L690 178"/>
+  </g>
+  <!-- telefon -->
+  <rect x="295" y="24" width="210" height="68" rx="12" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+  <text x="400" y="52" text-anchor="middle" font-size="17" font-weight="600" fill="#1e3a8a">Telefon hotspot'u</text>
+  <text x="400" y="75" text-anchor="middle" font-size="14" fill="#1e3a8a">2,4 GHz, WPA2</text>
+  <!-- USB kabloları -->
+  <g stroke="#374151" stroke-width="4" fill="none">
+    <path d="M110 268 L110 330"/><path d="M290 268 L290 330"/><path d="M510 268 L510 330"/><path d="M690 268 L690 330"/>
+  </g>
+  <!-- kartlar -->
+  <g stroke-width="2">
+    <rect x="35" y="178" width="150" height="90" rx="10" fill="#dcfce7" stroke="#15803d"/>
+    <rect x="215" y="178" width="150" height="90" rx="10" fill="#dcfce7" stroke="#15803d"/>
+    <rect x="435" y="178" width="150" height="90" rx="10" fill="#ffedd5" stroke="#c2410c"/>
+    <rect x="615" y="178" width="150" height="90" rx="10" fill="#dcfce7" stroke="#15803d"/>
+  </g>
+  <g text-anchor="middle" fill="#14532d">
+    <text x="110" y="212" font-size="28" font-weight="700">B</text><text x="110" y="234" font-size="14">Pico WH</text><text x="110" y="255" font-size="14">ara düğüm</text>
+    <text x="290" y="212" font-size="28" font-weight="700">D</text><text x="290" y="234" font-size="14">Pico WH</text><text x="290" y="255" font-size="14">veriyi isteyen</text>
+    <text x="690" y="212" font-size="28" font-weight="700">C</text><text x="690" y="234" font-size="14">Pico WH</text><text x="690" y="255" font-size="14">ara düğüm</text>
+  </g>
+  <g text-anchor="middle" fill="#7c2d12">
+    <text x="510" y="212" font-size="28" font-weight="700">A</text><text x="510" y="234" font-size="14">Pico 2 W</text><text x="510" y="255" font-size="14">sıcaklığı veren</text>
+  </g>
+  <!-- laptoplar -->
+  <g fill="#f3f4f6" stroke="#374151" stroke-width="2">
+    <rect x="60" y="330" width="280" height="56" rx="8"/><rect x="460" y="330" width="280" height="56" rx="8"/>
+  </g>
+  <g text-anchor="middle" font-size="17" font-weight="600" fill="#111827">
+    <text x="200" y="364">1. laptop</text><text x="600" y="364">2. laptop</text>
+  </g>
+  <!-- açıklama -->
+  <g font-size="14" fill="#374151">
+    <path d="M205 416 h40" stroke="#374151" stroke-width="4"/><text x="254" y="421">USB kablosu</text>
+    <path d="M405 416 h40" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 5"/><text x="454" y="421">Wi-Fi (kablo yok)</text>
+  </g>
+</svg>

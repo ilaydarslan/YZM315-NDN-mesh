@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "ndnmesh/apps.h"
 #include "ndnmesh/forwarder.h"
 #include "ndnmesh/link.h"
 #include "ndnmesh/packet.h"
@@ -302,6 +303,38 @@ static void testLocalProducer() {
   CHECK(d.decode(link.sent[0].pkt.data(), link.sent[0].pkt.size()) == Data::DecodeResult::Ok);
 }
 
+static void testConsumerDone() {  // "istekler bitti" son yanıttan önce bildirilmez
+  FakePlatform p;
+  FakeLink link;
+  link.p = &p;
+  Recorder rec;
+  Forwarder fw(p, link);
+  FloodingStrategy flood;
+  fw.setStrategy(&flood);
+  fw.setEventSink(&rec);
+  Consumer c;
+  c.begin(&fw, &p);
+  ConsumerConfig cfg;
+  strcpy(cfg.service, "ping");
+  cfg.periodMs = 100;
+  cfg.lifetimeMs = 500;
+  cfg.count = 1;
+  c.configure(cfg);
+  c.start();
+  for (int i = 0; i < 300; ++i) {  // istek gitti, bir sonraki gönderim zamanı geçti, yanıt yok
+    ++p.t;
+    fw.tick();
+    c.tick();
+  }
+  CHECK(c.sent() == 1 && c.running() && !rec.has("APP_DONE:ping"));
+  Data d;
+  Name::fromUri("/mesh/A/ping/0", d.name);
+  d.setContentText("h=1");
+  c.onData(d);
+  c.tick();
+  CHECK(c.received() == 1 && !c.running() && rec.has("APP_DONE:ping"));
+}
+
 struct CaptureRaw : FrameSender {
   std::vector<uint8_t> last;
   bool sendRaw(const uint8_t* f, size_t n) override {
@@ -342,6 +375,7 @@ int main() {
       {"istenmemis data ve CS (G5)", testUnsolicitedAndCs},
       {"kendi kendine ogrenme", testSelfLearning},
       {"yerel uretici", testLocalProducer},
+      {"tuketici bitisi", testConsumerDone},
       {"komsu filtresi", testNeighborFilter},
   };
   for (auto& t : tests) {

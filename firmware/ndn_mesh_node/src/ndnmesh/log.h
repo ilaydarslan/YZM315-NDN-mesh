@@ -23,7 +23,7 @@ class CsvLog : public EventSink {
   Platform& platform_;
   LineWriter& out_;
   char node_ = '?';
-  char line_[200] = {};
+  char line_[256] = {};  // en uzun satır STATS: en kötü durumda ~230 karakter
 };
 
 }  // namespace ndnmesh
