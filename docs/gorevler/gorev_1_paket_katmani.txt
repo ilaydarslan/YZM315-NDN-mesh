@@ -1,0 +1,119 @@
+Bu metnin tamamı, görevi alan grup üyesinin kullandığı yapay zekâ asistanına (ChatGPT, Claude, Gemini...) verilir.
+
+Bu görevi benimle birlikte yap: dosyaları hazırla, neyi neden yaptığını Türkçe ve sade bir dille anlat, depoya
+ekleme adımlarını tek tek söyle.
+
+======================== PROJE ========================
+Dört kişilik bir üniversite ödevi: Raspberry Pi Pico kartlarında çalışan küçük bir NDN (Named Data Networking)
+ağı. Çekirdek kod C++ ile yazıldı ve kartlarda çalışıyor. Depo herkese açık:
+https://github.com/ilaydarslan/YZM315-NDN-mesh
+Bu görevin konusu PAKET KATMANI. Kart gerekmiyor: testler GitHub'da kendiliğinden çalışıyor.
+
+======================== GÖREV ========================
+İki yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
+  1) tests/test_paket.cpp        paket katmanının sınır durumlarını sınayan birim testleri
+  2) rapor/2_paket_katmani.md    raporun paket katmanı bölümü, en fazla 1 sayfa
+
+================ 1. DOSYA: tests/test_paket.cpp ================
+Kurallar:
+- C++17. #include "test_util.h" yeter (NDN başlıkları onun içinde, "using namespace ndnmesh" açık). Rastgele sayı
+  için <random> ekleyebilirsin.
+- Dosya tek başına bir programdır. Her test "static void testXxx()" biçiminde bir işlevdir. Sonu şöyledir:
+      int main() {
+        return runTests({
+            {"kesik paket", testTruncated},
+            {"her bit", testEveryBitFlip},
+        });
+      }
+- Kontroller CHECK(koşul) ile yapılır.
+- -Wall -Wextra ile uyarı çıkmamalı. CHECK ve test adlarında Türkçe harf kullanma, yorumlarda kullan.
+- Her testin üstüne neyi sınadığını anlatan bir satır Türkçe yorum yaz.
+
+Kullanacağın arayüz bu kadar, başka işlev uydurma:
+
+  // sınırlar
+  kMaxPacket = 320 bayt   kNameMaxLen = 64 bayt   kNameMaxComps = 8 bileşen   kContentMax = 128 bayt
+
+  // test_util.h: hazır paket üreticiler
+  std::vector<uint8_t> makeInterest(const char* uri, uint32_t nonce, int hop = -1);  // Nonce ve Lifetime (1000) koyar
+  std::vector<uint8_t> makeData(const char* uri);   // içerik "t=24.0", FreshnessPeriod 5000, DigestSha256 imzalı
+  Name makeName(const char* uri);
+
+  struct Interest {
+    Name name; bool canBePrefix; bool mustBeFresh; bool hasNonce; uint32_t nonce;
+    bool hasLifetime; uint32_t lifetimeMs; bool hasHopLimit; uint8_t hopLimit;
+    uint32_t lifetime() const;                       // pakette Lifetime yoksa 4000
+    size_t encode(uint8_t* buf, size_t cap) const;   // yazılan bayt sayısı, tampon yetmezse 0
+    bool decode(const uint8_t* wire, size_t len);    // paket bozuksa false
+  };
+  struct Data {
+    enum class DecodeResult { Ok, Malformed, BadSignature };
+    Name name; uint8_t content[128]; size_t contentLen; bool hasFreshness; uint32_t freshnessMs;
+    bool setContent(const uint8_t* p, size_t n);     // 128 bayttan uzunsa false
+    size_t encode(uint8_t* buf, size_t cap) const;   // tampon yetmezse 0
+    DecodeResult decode(const uint8_t* wire, size_t len);
+  };
+  class Name {
+    bool append(const char* text);                   // sınır aşılırsa false
+    bool append(const uint8_t* p, size_t n);
+    size_t size() const;                             // bileşen sayısı
+    static bool fromUri(const char* uri, Name& out);
+    bool equals(const Name& o) const;
+    bool isPrefixOf(const Name& o) const;
+  };
+
+Paket biçimi (TLV): her öğe tip (1 bayt), uzunluk (1 bayt), değer. Tipler: Interest 0x05, Data 0x06, Name 0x07,
+ad bileşeni 0x08, Nonce 0x0A (4 bayt), InterestLifetime 0x0C (1, 2, 4 ya da 8 bayt, büyük-endian), HopLimit 0x22
+(1 bayt), Content 0x15. Elle yazılmış en küçük Interest (adı /A):
+      {0x05, 0x05, 0x07, 0x03, 0x08, 0x01, 0x41}
+
+Yazılacak testler (beklenen sonuçlar kesindir):
+  a) Kesik paket: makeInterest ve makeData çıktısının ilk n baytı, n = 0 ... boy-1 için hiçbir zaman çözülmez
+     (Interest: false, Data: Malformed). Tamamı çözülür.
+  b) Sona bir bayt eklenen paket çözülmez.
+  c) Her bit: makeData çıktısının her baytının her bitini tek tek ters çevir. decode hiçbirinde Ok dönmemeli.
+  d) Yanlış uzunluk: 3 baytlık Nonce, 2 baytlık HopLimit, 3 baytlık InterestLifetime içeren elle yazılmış
+     Interest'ler çözülmez.
+  e) Lifetime değerleri: 1 bayt {100} -> lifetime() == 100; 4 bayt {0,1,0,0} -> 65536; hiç yoksa 4000.
+  f) Eksik öğe: adı olmayan Interest, boş Interest {0x05, 0x00} çözülmez; imzası olmayan Data Malformed döner.
+  g) En kısa yazım kuralı: uzunluğu 3 baytla yazılmış {0x05, 0xFD, 0x00, 0x05, 0x07, 0x03, 0x08, 0x01, 0x41} çözülmez.
+  h) Ad sınırları: 8 bileşen eklenir, 9.'su false. 62 baytlık tek bileşen sığar (62 + 2 = 64), 63 baytlık sığmaz.
+     /mesh/A, /mesh/AB'nin öneki DEĞİLDİR ama /mesh/A/temp'in önekidir.
+  i) İçerik 128 baytta kabul, 129'da ret. encode, gereken boydan küçük her tampon için 0 döner.
+  j) Sabit tohumlu std::mt19937 ile 100000 rastgele bayt dizisi (en çok 64 bayt) decode edilir; program çökmemeli.
+     GitHub'daki derleme bellek taşmasını yakalayan denetimle yapılır.
+  k) Kendin en az iki test daha düşünüp ekle ve bana neden eklediğini söyle.
+
+================ 2. DOSYA: rapor/2_paket_katmani.md ================
+Türkçe, sade, en fazla 450 kelime. "# 2. Paket katmanı" başlığıyla başlar. Yalnızca aşağıdaki bilgileri kullan,
+sayı uydurma:
+- TLV nedir, neden kullandık (NDN Paket Biçimi v0.3, ödevin Ek A'sındaki alt küme).
+- Şu gerçek Interest'i bayt bayt açıklayan bir tablo (ad /A, Nonce 01020304, Lifetime 4000 ms, HopLimit 16):
+      05 12 | 07 03 08 01 41 | 0A 04 01 02 03 04 | 0C 02 0F A0 | 22 01 10
+- Data paketi: ad, MetaInfo (tazelik süresi), içerik, imza bilgisi, imza. İmza DigestSha256'dır: Name'den
+  SignatureInfo'nun sonuna kadar olan baytların SHA-256 özeti. Bozulmayı yakalar; gizli anahtar içermediği için
+  bilerek yapılan sahteciliği önlemez.
+- Kararlar: hazır kütüphane (NDNph) yerine kendimiz yazdık; bellek sabit (paket en çok 320 bayt, ad 64 bayt ve 8
+  bileşen, içerik 128 bayt), hiç new/malloc yok; tanınmayan kritik öğe içeren paket reddedilir, kritik olmayan
+  atlanır; tek imza türü DigestSha256'dır, başka tür reddedilir.
+- Ölçülen boylar: /mesh/A/temp/1194 için Interest 38 bayt, Data yaklaşık 81 bayt. UDP yükünün başına ayrıca 4 baytlık
+  bağlantı başlığı eklenir.
+- Testler: yukarıda yazdığın testlerin ne gösterdiği, iki üç cümle.
+
+======================== TESLİM ========================
+1. İki dosyayı ayrı kod kutularında, eksiksiz ver.
+2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
+   - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
+     (404 çıkarsa ya giriş yapmamışımdır ya da davet daha gönderilmemiştir.)
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=tests/test_paket.cpp sayfasını aç, birinci
+     dosyayı yapıştır, "Commit changes..." düğmesine bas. Mesaj: "Paket katmanı testleri (yapay zekâ: ADI)".
+     "Commit directly to the main branch" seçili kalsın.
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/actions sayfasında en üstteki satır yeşil tik olmalı
+     (sarı nokta "sırada bekliyor" demektir; beklemeden sonraki adıma geç, daha sonra yeniden bakarım).
+     Kırmızı çarpıysa hatanın metnini sana yapıştırmamı iste, dosyayı düzelt ve
+     https://github.com/ilaydarslan/YZM315-NDN-mesh/edit/main/tests/test_paket.cpp sayfasından yenisini koydur.
+     Test bir beklentiyi tutturamıyorsa beklentiyi değiştirme, bana söyle: kodda hata bulmuş olabiliriz.
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/2_paket_katmani.md sayfasında ikinci
+     dosya için aynısını yap. Mesaj: "Rapor: paket katmanı (yapay zekâ: ADI), closes #1".
+3. En sonda paket katmanını ve testleri sade bir dille 10 cümleyle özetle. Konuyu anladığımı görmek için bana 3 soru
+   sor ve yanıtlarımı düzelt.

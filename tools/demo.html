@@ -121,6 +121,7 @@ function yuru(yol, renk, gecikme) {
 const OLAY = {
   durum(o) {
     yol = o.yol;
+    $("gunluk").replaceChildren();  // program yeniden başladıysa eski olaylar kalmasın
     for (const [d, durum] of Object.entries(o.dugumler)) dugumDurumu(d, durum);
   },
   dugum(o) {
@@ -163,6 +164,7 @@ akis.onmessage = e => {
   if (o.istenen) $("sayac").textContent = `istenen ${o.istenen}, gelen ${o.gelen}`;
 };
 akis.onerror = () => ayrinti("Program kapalı: demo_baslat.bat dosyasını çalıştırın", true);
+if (location.protocol === "file:") ayrinti("Bu dosya tek başına canlı değil: demo_baslat.bat ile açın", true);
 for (const d of "BC") $(d).addEventListener("click", () => fetch(`/dugum/${d}`, {method: "POST"}));
 </script>
 </body>

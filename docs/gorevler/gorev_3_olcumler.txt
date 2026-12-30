@@ -1,0 +1,189 @@
+Bu metnin tamamı, görevi alan grup üyesinin kullandığı yapay zekâ asistanına (ChatGPT, Claude, Gemini...) verilir.
+
+Bu görevi benimle birlikte yap: dosyaları hazırla, neyi neden yaptığını Türkçe ve sade bir dille anlat, depoya
+ekleme adımlarını tek tek söyle.
+
+======================== PROJE ========================
+Dört kişilik bir üniversite ödevi: Raspberry Pi Pico kartlarında çalışan küçük bir NDN (Named Data Networking)
+ağı. Dört kart var: A sıcaklık verisini üretir, D bu veriyi ister, B ve C aradaki iki ayrı yolu kurar (A-B-D ve
+A-C-D). Depo herkese açık: https://github.com/ilaydarslan/YZM315-NDN-mesh
+Bu görevin konusu ÖLÇÜMLER. Ölçümler gerçek kartlarla yapıldı ve bitti; kart gerekmiyor.
+
+======================== VERİ ========================
+Kod çalıştırabiliyorsan şu üç dosyayı indirip sana yüklememi iste (sayfayı açıp Ctrl+S ile kaydederim). Çalıştıramıyorsan
+gerek yok: betiği aşağıdaki sütunlara göre yaz, grafikleri GitHub kendisi çizer.
+  https://raw.githubusercontent.com/ilaydarslan/YZM315-NDN-mesh/main/olcumler/ozet/istekler.csv
+  https://raw.githubusercontent.com/ilaydarslan/YZM315-NDN-mesh/main/olcumler/ozet/deneyler.csv
+  https://raw.githubusercontent.com/ilaydarslan/YZM315-NDN-mesh/main/olcumler/ozet/toparlanma.csv
+istekler.csv her satırda bir istektir. rtt_ms boşsa yanıt gelmemiştir. ilk_atlama_ms, isteğin ilk karta ulaşma süresidir;
+o kart A ise bilinmez ve boştur. Örnek:
+    deney,saniye,tuketici,aralik_ms,atlama,ilk_atlama_ms,rtt_ms
+    rtt,0.0,B,200,1,,18
+    rtt,47.2,D,200,,5,
+    uzun,0.0,D,1000,2,4,53
+deneyler.csv (bir deney ya da istek aralığı bir satır) sütunları:
+    deney,tuketici,aralik_ms,atlama,istek,karsilanan,karsilanma_yuzde,rtt_ortalama_ms,rtt_ortanca_ms,rtt_95_ms,ilk_atlama_ortanca_ms,iletim_interest,iletim_data,iletim_toplam,cs_isabet
+    rtt,B,200,1,200,200,100.0,17.4,17.0,23.0,,,,,
+    cs_ara,D,200,2,200,198,99.0,19.7,18.0,40.0,5.0,210,208,418,188
+toparlanma.csv sütunları:
+    deney,interest_omru_ms,ariza_no,kapanan_dugum,toparlanma_ms,gelmeyen_yanit
+    ariza_500,500,1,C,782,3
+
+======================== GÖREV ========================
+Şunları hazırla. Depodaki başka hiçbir dosyaya dokunma.
+  1) tools/grafikler.py        üç CSV'den altı grafik çizen betik
+  2) rapor/4_olcumler.md       raporun ölçüm bölümü, grafiklerle birlikte en fazla 3,5 sayfa
+  3) altı PNG dosyası          kod çalıştırabiliyorsan betiği çalıştırıp bana indirt
+
+================ 1. DOSYA: tools/grafikler.py ================
+- Python 3, yalnızca matplotlib (matplotlib.use("Agg")) ve standart kütüphane (csv, pathlib, statistics). pandas yok.
+- Deponun ana klasöründen "python tools/grafikler.py" diye çalışır: olcumler/ozet/ içindeki CSV'leri okur, PNG'leri
+  rapor/grafikler/ klasörüne yazar (klasör yoksa oluşturur) ve yazdığı dosyaların adlarını ekrana basar.
+- Her grafik ayrı bir işlev olsun, üstünde ne gösterdiğini anlatan bir satır Türkçe yorum bulunsun.
+- Görünüm: 6 x 3,5 inç, dpi 150, beyaz zemin. Eksen adları ve birimler Türkçe, ondalıklar virgüllü. Grafik içine başlık
+  yazma (raporda alt yazısı olacak). Üst ve sağ kenar çizgisi yok; yalnızca yatay, ince, düz, açık gri (#e6e6e6)
+  ızgara, verinin arkasında. Yazılar #191919 ve #666666, hiçbir yazı veri rengiyle yazılmaz.
+- Renkler sırayla: 1. mavi #257de0, 2. turuncu #f47230, 3. yeşil #00b894. Tek seri varsa yalnızca mavi ve
+  gösterge (legend) yok; iki seri varsa gösterge var. İki farklı Y ekseni aynı grafikte kullanılmaz.
+- Çubuklar ince olsun (width=0.45), değerleri üstlerinde yazsın. Çizgi kalınlığı 2, noktalar en az 6 punto.
+- Çizdikten sonra her grafiğe bak: üst üste binen ya da kesilen yazı varsa düzelt.
+- Grafikler:
+    rtt_atlama.png   Kutu grafiği: 1 atlama (deney=rtt, tuketici=B), 2 atlama (deney=rtt, tuketici=D), 3 atlama
+                     (deney=hat). Y ekseni RTT (ms), sıfırdan başlar, aykırı değerler gizli.
+    onbellek.png     Yan yana iki ayrı çubuk grafik: cs_kapali, cs_ara, cs_acik için solda toplam iletim, sağda
+                     ortalama RTT (ms). Etiketler: "Yok", "Ara düğümlerde", "Bütün kartlarda".
+    strateji.png     Yığılmış çubuk: taskin ve ogrenme için Interest (mavi) ve Data (turuncu) iletimi, aralarında
+                     ince beyaz boşluk. Toplam, çubuğun üstünde.
+    toparlanma.png   X: Interest ömrü (0,5 / 1 / 2 sn), Y: toparlanma süresi (sn), sıfırdan başlar. Her arıza yarı
+                     saydam bir nokta, ortanca kısa yatay çizgi ve yanında değeri.
+    aralik.png       deney=aralik satırları. X: istekler arası süre (ms), Y: süre (ms). İki çizgi: RTT ortancası ve
+                     ilk atlamanın ortancası.
+    uzun.png         deney=uzun. X: dakika, Y: RTT (ms). Her istek küçük bir nokta; yanıtsız istek y=0'da kırmızı
+                     (#ec4647) x, göstergede "yanıt gelmedi" diye.
+
+================ 2. DOSYA: rapor/4_olcumler.md ================
+Türkçe, sade, en fazla 1000 kelime. "# 4. Ölçümler ve yorum" başlığıyla başlar. Grafikler
+![alt yazı](grafikler/rtt_atlama.png) biçiminde eklenir. Yalnızca bu metindeki sayıları kullan, sayı uydurma,
+ondalıkları virgülle yaz. Alt başlıklar: Yöntem; RTT ve karşılanma oranı; Önbelleğin etkisi; Taşkın ve öğrenme;
+Toparlanma süresi; 10 dakikalık çalışma ve istek aralığı; Bellek.
+
+SONUÇLAR (deponun olcumler/ozet/SONUCLAR.md dosyası, süreler milisaniye):
+----------------------------------------------------------------
+## Gidiş-dönüş süresi (RTT)
+
+| Atlama | İstek | Karşılanan | Oran | Ortalama | Ortanca | %95 |
+|---|---|---|---|---|---|---|
+| 1 | 200 | 200 | %100 | 17,4 | 17 | 23 |
+| 2 | 200 | 199 | %99,5 | 62,7 | 63 | 83 |
+| 3 | 200 | 199 | %99,5 | 106,4 | 108 | 139,1 |
+
+Önbellek kapalı, 200 ms arayla. 3 atlama için kartlar A-B-C-D diye tek hatta dizildi.
+
+## Önbelleğin etkisi
+
+| Önbellek | Interest iletimi | Data iletimi | Toplam iletim | Önbellek isabeti | Ortalama RTT | Karşılanan |
+|---|---|---|---|---|---|---|
+| Hiçbir kartta yok | 400 | 400 | 800 | 0 | 64,9 | 200/200 |
+| Yalnız ara düğümlerde | 210 | 208 | 418 | 188 | 19,7 | 198/200 |
+| Bütün kartlarda | 20 | 20 | 40 | 190 | 3,2 | 200/200 |
+
+D aynı 10 adı 20 kez ister.
+
+## Taşkın ve öğrenme
+
+| Strateji | Interest iletimi | Data iletimi | Toplam iletim | İstek başına | Ortalama RTT | Karşılanan |
+|---|---|---|---|---|---|---|
+| Taşkın | 600 | 400 | 1.000 | 5 | 53,5 | 200/200 |
+| Öğrenme | 400 | 400 | 800 | 4 | 61,8 | 200/200 |
+
+## Ara düğüm kapanınca toparlanma
+
+| Interest ömrü | Arıza sayısı | En kısa | Ortanca | En uzun |
+|---|---|---|---|---|
+| 500 | 10 | 520 | 739 | 782 |
+| 1.000 | 10 | 1.015 | 1.245,5 | 1.523 |
+| 2.000 | 10 | 2.016 | 2.373 | 2.502 |
+
+D'nin kullandığı ara düğüm kapatılır. Süre, kapanmadan sonra istenen ilk verinin gelmesine kadardır.
+
+## 10 dakika kesintisiz çalışma
+
+| Süre (dakika) | İstek | Karşılanan | Oran | Ortalama RTT | %95 | İki veri arasındaki en uzun ara |
+|---|---|---|---|---|---|---|
+| 10 | 600 | 599 | %99,8 | 95,3 | 120 | 2.025 |
+
+Saniyede bir istek.
+
+## İstek aralığının etkisi
+
+| İstekler arası | Karşılanan | İlk atlama (ortanca) | RTT ortanca | RTT %95 |
+|---|---|---|---|---|
+| 100 | 100/100 | 5 | 66,5 | 83 |
+| 200 | 100/100 | 5 | 60 | 81 |
+| 400 | 99/100 | 23 | 77 | 114 |
+| 700 | 100/100 | 40 | 92 | 114,2 |
+| 1.000 | 99/100 | 40 | 99 | 119 |
+
+İki atlama, önbellek kapalı. İlk atlama: Interest'in D'den ara düğüme ulaşma süresi.
+
+## Bellek ve tablo doluluğu
+
+| Düğüm | Kart | En az boş yığın (bayt) | PIT | FIB | CS | En zayıf sinyal |
+|---|---|---|---|---|---|---|
+| A | Pico2W | 433.760 | 0/24 | 1/12 | 12/12 | -39 dBm |
+| B | PicoWH | 172.496 | 8/24 | 1/12 | 12/12 | -54 dBm |
+| C | PicoWH | 172.496 | 7/24 | 1/12 | 12/12 | -59 dBm |
+| D | PicoWH | 172.496 | 5/24 | 1/12 | 12/12 | -47 dBm |
+
+Tablo sütunları: görülen en çok dolu kayıt / kapasite. Bütün deneylerin en kötü değerleri.
+----------------------------------------------------------------
+
+YÖNTEM VE YORUM İÇİN BİLGİLER (doğru oldukları denetlendi, kendi cümlelerinle anlat):
+- Yöntem: her deneyden önce bütün kartlar açılış hâline döndürüldü. Süreyi isteği yapan kartın kendi saati ölçtü. B, C ve
+  D'nin bütün paketleri bilgisayara kaydedildi. A bilgisayara takılı değildi; iletim sayısı, deneyin başında ve sonunda
+  okunan sayaçlarının farkıdır. Kartlar bir telefonun erişim noktasına bağlıydı.
+- RTT neden atlamayla artıyor: her ara düğüm yaklaşık 45 ms ekler. Bunun ortalama 28 ms'si ağın yavaşlığı değildir:
+  ara düğüm, çakışmayı azaltmak için Interest'i iletmeden önce 5-50 ms rastgele bekler (ödevdeki G6). Yaklaşık 5 ms'si
+  Data'dan önceki 1-10 ms'lik beklemedir. Kalanı iki paketin havada geçen süresidir (paket başına yaklaşık 5 ms).
+- Karşılanma: kaybolan paketi tüketici yeniden istemez, yanıtsız sayılır. Aynı deneylerin gün içinde daha zayıf sinyalle
+  (ortalama -43 dBm, son oturumda -34 dBm) alınmış ilk kayıtlarında karşılanma %91-95 idi, RTT yaklaşık aynıydı
+  (olcumler/ilk_oturum/). Erişim noktasının dağıttığı çok noktaya yayın Wi-Fi'da onaylanmaz ve yeniden gönderilmez; bu
+  yüzden sinyal zayıflayınca kayıp artar.
+- Önbellek: yalnız ara düğümlerde açıkken ilk 10 istek A'ya gider, sonrakileri yoldaki ara düğüm yanıtlar. D'nin kendi
+  önbelleği de açıksa yinelenen istek ağa hiç çıkmaz (0 ms). NDN'de verinin adıyla istenmesi bunu mümkün kılar.
+- Taşkın ve öğrenme: taşkında istek başına 5 iletim olur: D herkese yayar (1), B ve C yeniden yayar (2), A yanıtlar (1),
+  yanıtı alan ara düğüm D'ye iletir (1). Öğrenmede isteği yalnızca bir ara düğüm taşır: 4 iletim, %20 daha az. Fark düğüm
+  sayısı arttıkça büyür. Taşkında RTT biraz daha kısadır, çünkü iki ara düğümden daha az bekleyeni A'ya önce ulaşır.
+- Toparlanma: yolun bozulduğu ancak Interest'in ömrü dolunca anlaşılır; o zaman yol silinir ve sonraki istek yeniden bütün
+  komşulara gider. Bu yüzden süre, Interest ömründen 0,25-0,4 sn uzundur. Kısa ömür ağı hızlı toparlar, ama ömür normal
+  RTT'den belirgin uzun olmalıdır; yoksa yalnızca geciken bir yanıt yüzünden sağlam yol da silinir.
+- 10 dakika: tek kayıp paket yolu bozmadı, çünkü sonraki istekler aynı yoldan yanıt aldı. Boş bellek hiç değişmedi.
+- İstek aralığı: istekler 100-200 ms arayla giderken Interest ilk atlamayı 5 ms'de geçer. Aralık 700 ms ve üstüne
+  çıkınca ilk atlama 40 ms olur, RTT de yaklaşık 35 ms uzar; 400 ms'de ikisi karışık görülür. Yani ağ yaklaşık 0,3
+  saniyeden uzun sessiz kalınca ilk paket gecikir, sonraki atlamalar normaldir. 10 dakikalık çalışmada (saniyede bir
+  istek) RTT'nin 95 ms, 200 ms aralıkta 60 ms olmasının nedeni budur. Kartların Wi-Fi güç tasarrufu kapalıdır; gecikme
+  büyük olasılıkla telefonun erişim noktasındandır, bunu ayrıca ölçmedik.
+- Bellek: tabloların boyu derleme zamanında sabittir, çalışırken bellek ayrılmaz. FIB'de tek kayıt vardır, çünkü ağda tek
+  üretici (A) bulunur; önbellek 12 kayıtta dolar ve en uzun süredir kullanılmayan kayıt çıkar.
+
+======================== TESLİM ========================
+1. İki dosyayı ayrı kod kutularında, eksiksiz ver. Kod çalıştırabiliyorsan önce betiği yüklediğim CSV'lerle çalıştır,
+   grafikleri bana göster ve indirt.
+2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
+   - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
+     (404 çıkarsa ya giriş yapmamışımdır ya da davet daha gönderilmemiştir.)
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=tools/grafikler.py sayfasını aç, birinci
+     dosyayı yapıştır, "Commit changes..." düğmesine bas. Mesaj: "Ölçüm grafikleri betiği (yapay zekâ: ADI)".
+     "Commit directly to the main branch" seçili kalsın.
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/actions sayfasında en üstteki satır yeşil tik olmalı
+     (sarı nokta "sırada bekliyor" demektir; beklemeden sonraki adıma geç, daha sonra yeniden bakarım).
+     Kırmızı çarpıysa hatanın metnini sana yapıştırmamı iste, dosyayı düzelt ve
+     https://github.com/ilaydarslan/YZM315-NDN-mesh/edit/main/tools/grafikler.py sayfasından yenisini koydur.
+   - Altı PNG: sen üretemediysen o yeşil satıra tıklayınca sayfanın altında "Artifacts" bölümünde "grafikler" adıyla
+     durur, indirip zip'ten çıkarırım. Sonra
+     https://github.com/ilaydarslan/YZM315-NDN-mesh/upload/main/rapor/grafikler sayfasına altısını sürükletip
+     commit ettir. Mesaj: "Ölçüm grafikleri".
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/4_olcumler.md sayfasında ikinci dosya
+     için aynısını yap. Mesaj: "Rapor: ölçümler ve yorum (yapay zekâ: ADI), closes #3".
+3. En sonda ölçümleri sade bir dille 12 cümleyle özetle: ne ölçüldü, ne çıktı, neden öyle çıktı. Konuyu anladığımı
+   görmek için bana 3 soru sor ve yanıtlarımı düzelt.

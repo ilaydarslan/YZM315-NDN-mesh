@@ -1,0 +1,149 @@
+Bu metnin tamamı, görevi alan grup üyesinin kullandığı yapay zekâ asistanına (ChatGPT, Claude, Gemini...) verilir.
+
+Bu görevi benimle birlikte yap: dosyaları hazırla, neyi neden yaptığını Türkçe ve sade bir dille anlat, depoya
+ekleme adımlarını tek tek söyle.
+
+======================== PROJE ========================
+Dört kişilik bir üniversite ödevi: Raspberry Pi Pico kartlarında çalışan küçük bir NDN (Named Data Networking)
+ağı. Çekirdek kod C++ ile yazıldı ve kartlarda çalışıyor. Depo herkese açık:
+https://github.com/ilaydarslan/YZM315-NDN-mesh
+Bu görevin konusu İLETİCİ, TABLOLAR ve TASARIM. Kart gerekmiyor: testler GitHub'da kendiliğinden çalışıyor.
+
+======================== GÖREV ========================
+İki yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
+  1) tests/test_tablolar.cpp            dört tablonun (PIT, FIB, CS, Dead Nonce List) sınır durumlarını sınayan testler
+  2) rapor/3_iletici_ve_tasarim.md      raporun iletici ve tasarım bölümü, en fazla 2 sayfa
+
+================ 1. DOSYA: tests/test_tablolar.cpp ================
+Kurallar:
+- C++17. #include "test_util.h" yeter (NDN başlıkları onun içinde, "using namespace ndnmesh" açık).
+- Dosya tek başına bir programdır. Her test "static void testXxx()" biçiminde bir işlevdir. Sonu şöyledir:
+      int main() {
+        return runTests({
+            {"pit dolu", testPitFull},
+            {"cs lru", testCsLru},
+        });
+      }
+- Kontroller CHECK(koşul) ile yapılır.
+- -Wall -Wextra ile uyarı çıkmamalı. CHECK ve test adlarında Türkçe harf kullanma, yorumlarda kullan.
+- Her testin üstüne neyi sınadığını anlatan bir satır Türkçe yorum yaz.
+
+Kullanacağın arayüz bu kadar, başka işlev uydurma:
+
+  // sabitler: kPitSize = 24, kPitMaxFaces = 4, kFibSize = 12, kCsSize = 12, kDnlSize = 64, kDnlLifetimeMs = 6000
+  using FaceId = uint8_t;  // komşu 'A'..'Z', kFaceApp = yerel uygulama, kFaceBroadcast = '*'
+  bool timeReached(uint32_t now, uint32_t t);   // now, t anına geldi mi? 32 bitlik sayaç taşsa da doğru çalışır
+
+  Name makeName(const char* uri);               // test_util.h
+  bool Name::appendNumber(uint32_t n);          // Name n = makeName("/mesh/A/temp"); n.appendNumber(7);  -> /mesh/A/temp/7
+  size_t Name::size() const;                    // bileşen sayısı
+  struct Interest { Name name; bool canBePrefix = false; bool mustBeFresh = false; /* ... */ };
+  struct Data { Name name; bool hasFreshness; uint32_t freshnessMs; bool setContentText(const char*);
+                size_t encode(uint8_t* buf, size_t cap) const; };   // tampon: uint8_t buf[kMaxPacket]
+
+  class Pit {                                   // bekleyen istekler
+    PitEntry* find(const Interest&);            // aynı ad ve aynı seçiciler (canBePrefix, mustBeFresh)
+    PitEntry* insert(const Interest&, uint32_t now);   // doluysa nullptr
+    void erase(PitEntry*);  size_t used() const;
+  };
+  struct PitEntry { uint8_t nIn; uint32_t expiry;
+    bool addInRecord(FaceId face, uint32_t nonce, uint32_t expiry);  // en çok 4 yüz; aynı yüz yeniden gelirse kaydı tazeler
+    bool hasNonce(uint32_t nonce) const; };
+
+  struct FibEntry { Name prefix; FaceId nextHop; bool learned; };
+  class Fib {                                   // yollar
+    FibEntry* longestPrefixMatch(const Name&);  // en uzun önek, yoksa nullptr
+    int upsert(const Name& prefix, FaceId nextHop, bool learned, uint32_t now);  // 1 eklendi/değişti, 0 aynı, -1 yer yok
+    bool remove(const Name& prefix);  size_t used() const;
+  };
+
+  class Cs {                                    // önbellek
+    const CsEntry* find(const Interest&, uint32_t now);
+    void insert(const Data& data, const uint8_t* wire, size_t len, uint32_t now);   // wire: data.encode çıktısı
+    void setEnabled(bool on);  void clear();  size_t used() const;
+  };
+
+  class DeadNonceList {                         // yakın zamanda görülmüş (ad özeti, Nonce) çiftleri
+    void add(uint32_t nameHash, uint32_t nonce, uint32_t now);
+    bool has(uint32_t nameHash, uint32_t nonce, uint32_t now) const;
+  };
+
+  // İleticinin tamamıyla yapılan test için kalıp:
+  FakePlatform p; FakeLink link; link.p = &p; Recorder rec;
+  Forwarder fw(p, link); FloodingStrategy strategy; fw.setStrategy(&strategy); fw.setEventSink(&rec);
+  auto i = makeInterest("/mesh/A/temp/1", 111 /* Nonce */, 8 /* HopLimit */);   // ömrü 1000 ms
+  fw.receivePacket('D', i.data(), i.size());    // D komşusundan Interest geldi
+  auto d = makeData("/mesh/A/temp/1");
+  fw.receivePacket('A', d.data(), d.size());    // A komşusundan Data geldi
+  runFor(fw, p, 60);                            // saati 60 ms ilerletir, bekleyen gönderimler çıkar
+  link.sent[0].dst   link.sent.size()           // gönderilen paketler
+  rec.has("DROP:pit_dolu")   rec.has("AGG:")    // kayda yazılan olaylar
+  fw.pit().used()
+
+Yazılacak testler (beklenen sonuçlar kesindir):
+  a) PIT dolu: 24 farklı ad eklenir, 25.'si nullptr. Biri silinince yeni kayıt eklenebilir.
+  b) PIT seçicileri: aynı adla ama farklı mustBeFresh ya da canBePrefix ile arayınca bulunmaz.
+  c) PIT giriş kaydı: 4 farklı yüz eklenir, 5.'si false. Aynı yüz yeni Nonce ve daha geç bir süreyle gelirse sayı
+     artmaz, Nonce ve süre güncellenir.
+  d) FIB en uzun önek: /mesh -> 'X' ve /mesh/A -> 'B' varken /mesh/A/temp/1 için 'B', /mesh/C/temp/1 için 'X',
+     /baska için nullptr. /mesh/A silinince /mesh/A/temp/1 için 'X'.
+  e) FIB dolu: 1 sabit (learned=false) ve 11 öğrenilmiş yol varken yeni öğrenilen yol EN ESKİ öğrenilmişin yerine
+     yazılır, sabit yol kalır. 12'si de sabitse upsert -1 döner.
+  f) CS LRU: 12 kayıt doluyken ilk kayıt find ile okunup 13. eklenirse ilk kayıt kalır, ikincisi çıkar.
+  g) CS tazeliği: freshnessMs = 5000 olan ve t=0'da eklenen kayıt mustBeFresh istekle t=4999'da bulunur, t=5000'de
+     bulunmaz; mustBeFresh yoksa t=60000'de de bulunur. canBePrefix ile /mesh/A/temp, /mesh/A/temp/1'i bulur.
+  h) CS kapalıyken ne ekler ne bulur.
+  i) Dead Nonce List: kayıt 5999 ms sonra var, 6000 ms sonra yok. 64 yeni kayıttan sonra ilk kayıt unutulur.
+  j) Saat taşması: now = 0xFFFFFF00 anında eklenen kayıt, now = 0x00000100 anında (512 ms sonra) hâlâ bulunur.
+  k) İletici: 25. farklı Interest'te "DROP:pit_dolu" olayı çıkar; 1100 ms sonra PIT boşalır.
+  l) Birleştirme: aynı ad B'den ve C'den (farklı Nonce) istenirse Interest bir kez iletilir ("AGG:" olayı), Data
+     gelince ikisine tek bir yayınla ('*') döner.
+  m) Kendin en az iki test daha düşünüp ekle ve bana neden eklediğini söyle.
+
+================ 2. DOSYA: rapor/3_iletici_ve_tasarim.md ================
+Türkçe, sade, en fazla 850 kelime. "# 3. İletici, stratejiler ve tasarım" başlığıyla başlar. Kodu depodan
+okuyabiliyorsan (firmware/ndn_mesh_node/src/ndnmesh/ içindeki forwarder, tables, strategy, node, link, log) oku.
+Yalnızca aşağıdaki bilgileri ve koddan gördüklerini kullan, sayı uydurma:
+- Paket akışı. Interest: HopLimit -> aynı ad+Nonce görüldü mü -> önbellek (CS) -> PIT -> yerel üretici mi -> strateji
+  -> rastgele gecikme -> gönder. Data: imza -> PIT'te karşılığı var mı (yoksa düşür) -> CS'e yaz -> strateji öğrenir
+  -> PIT'teki giriş yüzlerine gönder.
+- Tablo boyutları: PIT 24 kayıt (3.456 bayt), FIB 12 (1.008), CS 12 (4.900), Dead Nonce List 64 (1.028), gönderim
+  kuyruğu 8. Düğümün tamamı 16.708 bayt. Hepsi derleme zamanında sabit (config.h). Ölçümlerde görülen en çok
+  doluluk olcumler/ozet/SONUCLAR.md dosyasının son tablosunda.
+- Tablolar dolunca ne olur: PIT yeni Interest'i düşürür; FIB en eski öğrenilmiş yolun üzerine yazar; CS en uzun
+  süredir kullanılmayanı çıkarır (LRU); Dead Nonce List halka biçimindedir, kayıtlar 6 saniye geçerlidir.
+- Döngü ve tekrar önleme: HopLimit (16 ile başlar), aynı ad+Nonce'un düşürülmesi, kayıt PIT'ten silinse de Nonce'un
+  Dead Nonce List'te kalması. Çakışmayı azaltmak için ara düğüm Interest'i 5-50 ms rastgele bekletir (G6).
+- İki strateji. Taşkın: her Interest bütün komşulara. Öğrenme (Shi ve diğerleri, 2017, sadeleştirilmiş): Data'nın
+  geldiği komşu FIB'e yazılır (/mesh/A öneki için), sonraki Interest yalnızca ona gider; yanıt gelmezse yol silinir
+  ve yeniden taşkın yapılır. B kapanınca ağın C'ye geçmesi böyle olur (G7).
+- Gereksinimler tablosu: G3 (sabit tablolar), G4 (tekrar ve HopLimit), G5 (istenmemiş Data), G6, G7 ve hangi
+  dosyada karşılandıkları.
+- Tasarım desenleri, her biri için "nerede" ve "ne kazandırdı":
+    Strategy: ForwardingStrategy, FloodingStrategy, SelfLearningStrategy. Yeni strateji için iletici değişmez.
+    Facade: Node. Kart programı ve simülatör yalnızca onu kullanır.
+    Adapter: UdpFrameSender, Arduino'nun WiFiUDP sınıfını FrameSender arayüzüne uydurur; simülatörde SimRadio.
+    Observer: iletici olay yayar (EventSink), CsvLog dinleyip kayda yazar.
+    Decorator: RemoteEcho, seri port yazıcısını sarar; uzaktan gelen komutun yanıtını komutu gönderene de yollar.
+    Bağımlılığı tersine çevirme (SOLID'in D'si): çekirdek yalnızca arayüzleri bilir (interfaces.h), bu yüzden aynı
+    kod iki kart tipinde, simülatörde ve testlerde çalışır.
+- Yukarıdaki sınıfları gösteren küçük bir Mermaid sınıf diyagramı (en çok 10 kutu).
+- Testlerin ne gösterdiği, iki üç cümle.
+
+======================== TESLİM ========================
+1. İki dosyayı ayrı kod kutularında, eksiksiz ver.
+2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
+   - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
+     (404 çıkarsa ya giriş yapmamışımdır ya da davet daha gönderilmemiştir.)
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=tests/test_tablolar.cpp sayfasını aç, birinci
+     dosyayı yapıştır, "Commit changes..." düğmesine bas. Mesaj: "Tablo testleri: PIT, FIB, CS (yapay zekâ: ADI)".
+     "Commit directly to the main branch" seçili kalsın.
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/actions sayfasında en üstteki satır yeşil tik olmalı
+     (sarı nokta "sırada bekliyor" demektir; beklemeden sonraki adıma geç, daha sonra yeniden bakarım).
+     Kırmızı çarpıysa hatanın metnini sana yapıştırmamı iste, dosyayı düzelt ve
+     https://github.com/ilaydarslan/YZM315-NDN-mesh/edit/main/tests/test_tablolar.cpp sayfasından yenisini koydur.
+     Test bir beklentiyi tutturamıyorsa beklentiyi değiştirme, bana söyle: kodda hata bulmuş olabiliriz.
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/3_iletici_ve_tasarim.md sayfasında
+     ikinci dosya için aynısını yap. Mesaj: "Rapor: iletici ve tasarım (yapay zekâ: ADI), closes #2".
+3. En sonda ileticiyi, dört tabloyu ve tasarım desenlerini sade bir dille 12 cümleyle özetle. Konuyu anladığımı
+   görmek için bana 3 soru sor ve yanıtlarımı düzelt.
