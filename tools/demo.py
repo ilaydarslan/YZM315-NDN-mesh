@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """demo.py - Ağı tarayıcıda canlı gösterir (demo videosu ve sınıfta gösterim için).
 
-  python tools/demo.py        kartları bulur, http://127.0.0.1:8315 sayfasını açar. Çıkış: Ctrl+C
-  demo_baslat.bat             aynısı, çift tıklayarak
+  python tools/demo.py        kartları bulur, http://127.0.0.1:8315 sayfasını açar
+  demo_baslat.bat             aynısı, çift tıklayarak (pencere açmadan çalışır)
+
+Son sayfa kapatıldıktan yarım dakika sonra program da kapanır.
 
 B, C ve D bu bilgisayara takılı olmalıdır; A herhangi bir USB gücünde durabilir. Ekranda kartların ağa bağlanması,
 D'nin istekleri, verinin hangi ara düğümden geçtiği, kapanan kart ve ağın kaç saniyede toparlandığı görünür. Kartlar
@@ -24,6 +26,7 @@ import seri_kayit as sk
 
 WIFI_LI_PICO = {(sk.RASPBERRY_PI, 0xF00A), (sk.RASPBERRY_PI, 0xF00F)}  # Pico W/WH ve Pico 2 W
 SAYFA = pathlib.Path(__file__).with_name("demo.html")
+SAYFASIZ_SURE = 30  # saniye: açık sayfa kalmayınca program ne kadar bekleyip kapansın
 
 
 class Ag:
@@ -32,6 +35,7 @@ class Ag:
     def __init__(self):
         self.kilit = threading.RLock()
         self.dinleyenler = []  # açık sayfa başına bir kuyruk
+        self.sayfasiz = None   # son sayfanın kapandığı an; hiç sayfa açılmadıysa ya da açık sayfa varsa None
         self.kartlar = []      # şu an takılı kartlar
         self.dugumler = {d: "bilinmiyor" for d in sk.DUGUMLER}  # acik, kapali, kablo (çekildi), baglaniyor
         self.yol = None        # D'nin öğrendiği ara düğüm
@@ -46,11 +50,14 @@ class Ag:
             kuyruk.put({"tur": "durum", "dugumler": dict(self.dugumler), "yol": self.yol, "istenen": self.istenen,
                         "gelen": self.gelen})
             self.dinleyenler.append(kuyruk)
+            self.sayfasiz = None
         return kuyruk
 
     def birak(self, kuyruk):
         with self.kilit:
             self.dinleyenler.remove(kuyruk)
+            if not self.dinleyenler:
+                self.sayfasiz = time.monotonic()
 
     def yolla(self, tur, **bilgi):
         for kuyruk in self.dinleyenler:
@@ -176,6 +183,15 @@ class Sunucu(http.server.ThreadingHTTPServer):
     allow_reuse_address = False  # Windows'ta True ise ikinci bir kopya aynı porta bağlanabilir
 
 
+def sayfa_kapaninca_dur(ag, sunucu, dur):
+    while not dur.wait(1):
+        with ag.kilit:
+            bitti = ag.sayfasiz is not None and time.monotonic() - ag.sayfasiz > SAYFASIZ_SURE
+        if bitti:
+            sunucu.shutdown()
+            return
+
+
 class Istek(http.server.BaseHTTPRequestHandler):
     ag = kayit = None  # main() doldurur
 
@@ -229,7 +245,8 @@ class Istek(http.server.BaseHTTPRequestHandler):
 
 def main():
     for akis in (sys.stdout, sys.stderr):
-        akis.reconfigure(encoding="utf-8")  # yönlendirilince Türkçe harfler hata vermesin
+        if akis:  # pythonw ile penceresiz çalışırken ekran yoktur
+            akis.reconfigure(encoding="utf-8")  # yönlendirilince Türkçe harfler hata vermesin
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8315)
     ap.add_argument("--cikti", default="build/demo.csv", help="kayıt dosyası (varsa üzerine yazılmaz)")
@@ -248,7 +265,8 @@ def main():
     Istek.kayit = CanliKayit(sk.bos_ad(a.cikti), Istek.ag)
     dur = threading.Event()
     threading.Thread(target=kartlari_izle, args=(Istek.ag, Istek.kayit, dur), daemon=True).start()
-    print(f"Canlı ağ ekranı: {adres}   (tam ekran: F11, çıkış: bu pencerede Ctrl+C)", flush=True)
+    threading.Thread(target=sayfa_kapaninca_dur, args=(Istek.ag, sunucu, dur), daemon=True).start()
+    print(f"Canlı ağ ekranı: {adres}   (tam ekran: F11, çıkış: sayfayı kapatın ya da Ctrl+C)", flush=True)
     if not a.sayfa_acma:
         webbrowser.open(adres)
     try:

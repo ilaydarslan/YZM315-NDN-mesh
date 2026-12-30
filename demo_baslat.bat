@@ -1,5 +1,5 @@
 @echo off
-rem Canli ag ekranini acar (cift tiklayin). B, C, D takili, hotspot acik olmali.
+rem Canli ag ekranini acar (cift tiklayin). Sayfa kapatilinca program da kapanir.
 cd /d "%~dp0"
-python tools\demo.py
-pause
+python -c "import serial" 2>nul || (echo Python ya da pyserial bulunamadi. Kurmak icin: python -m pip install pyserial & pause & exit /b 1)
+start "" pythonw tools\demo.py

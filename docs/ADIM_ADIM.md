@@ -126,4 +126,4 @@ başka bir klasöre taşıyın.
 5. Kabloyu geri takın ve kart yeniden yeşil olana kadar bekleyin. İki ara kart aynı anda kapalıysa veri gelmez.
 
 Kablo çekmeden göstermek için ekrandaki B'nin ya da C'nin üstüne tıklayın: kart susar, bir daha tıklayınca açılır.
-Siyah pencere programın kendisidir: kapatılırsa sayfada "Program kapalı" yazar.
+Program arka planda çalışır; sayfa kapatıldıktan yarım dakika sonra kendiliğinden kapanır.

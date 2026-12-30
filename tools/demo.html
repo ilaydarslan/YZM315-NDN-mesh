@@ -168,7 +168,7 @@ akis.onmessage = e => {
   OLAY[o.tur]?.(o);
   if (o.istenen) $("sayac").textContent = `istenen ${o.istenen}, gelen ${o.gelen}`;
 };
-akis.onerror = () => ayrinti("Program kapalı: demo_baslat.bat dosyasını çalıştırın", true);
+akis.onerror = () => ayrinti("Program kapalı: demo_baslat.bat dosyasına çift tıklayın", true);
 if (location.protocol === "file:") ayrinti("Bu dosya tek başına canlı değil: demo_baslat.bat ile açın", true);
 for (const d of "BC") $(d).addEventListener("click", () => fetch(`/dugum/${d}`, {method: "POST"}));
 </script>
