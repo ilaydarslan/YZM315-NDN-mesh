@@ -114,3 +114,14 @@ python tools/analiz.py --karsilastir olcumler/taskin.csv olcumler/ogrenme.csv
 `ozet.py` bütün kayıtlardan raporun tablolarını üretir: `olcumler/ozet/SONUCLAR.md`. Deneyleri yineledikten sonra
 çalıştırın. Aynı ada numara eklenmiş kayıtlar (`rtt_2.csv`) özete girmez; yeni ölçüm kullanılacaksa eskisini
 başka bir klasöre taşıyın.
+
+## 6. Demo
+
+1. Kartlar 4. bölümdeki gibi takılıyken proje klasöründeki `demo_baslat.bat` dosyasına çift tıklayın. Tarayıcıda ağın
+   çizimi açılır; F11 tam ekran yapar.
+2. Yeşil ve kalın çizgi, verinin şu an geçtiği yoldur. O yoldaki ara kartın (B ya da C) USB kablosunu çekin.
+3. Kart kırmızı olur, 2-4 saniye sonra yol öbür karta geçer. Ekranda "saniyede toparlandı" yazar.
+4. Kabloyu geri takın. Kart birkaç saniyede ağa döner ve yeniden yeşil olur.
+
+Kablo çekmeden göstermek için ekrandaki B'nin ya da C'nin üstüne tıklayın: kart susar, bir daha tıklayınca açılır.
+Siyah pencereyi kapatmak programı durdurur.

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>NDN Mesh: canlı ağ</title>
+<style>
+  :root {
+    --zemin: #14161a; --yazi: #f4f4f2; --soluk: #a3a8b0; --cizgi: #3b4048;
+    --yesil: #35c46a; --kirmizi: #ff6b6b; --istek: #58a6ff; --veri: #ff9a4d;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--zemin); color: var(--yazi); font-family: "Segoe UI", system-ui, sans-serif;
+         height: 100vh; display: grid; grid-template-rows: 1fr 34vh; overflow: hidden; }
+  svg { width: 100%; height: 100%; min-height: 0; display: block; }
+
+  .bag { stroke: var(--cizgi); stroke-width: 9; stroke-linecap: round; transition: stroke .25s, stroke-width .25s; }
+  .bag.yol { stroke: var(--yesil); stroke-width: 17; }
+  .bag.kopuk { stroke: #5a3235; stroke-dasharray: 4 26; }
+  .bag.yol.kopuk { stroke: var(--kirmizi); stroke-dasharray: 30 30; }
+  .halka { fill: #20242b; stroke: var(--soluk); stroke-width: 9; transition: stroke .25s, fill .25s; }
+  .acik .halka { stroke: var(--yesil); }
+  .kapali .halka, .kablo .halka { stroke: var(--kirmizi); fill: #3a1d20; }
+  .baglaniyor .halka { stroke: var(--veri); stroke-dasharray: 22 14; }
+  .harf { font-size: 96px; font-weight: 700; fill: var(--yazi); text-anchor: middle; dominant-baseline: central; }
+  .ad { font-size: 34px; font-weight: 600; fill: var(--yazi); text-anchor: middle; }
+  .kart { font-size: 27px; fill: var(--soluk); text-anchor: middle; }
+  .kapali .kart, .kablo .kart { fill: var(--kirmizi); font-weight: 600; }
+  .tikla { cursor: pointer; }
+  .paket { opacity: 0; }
+  .aciklama { font-size: 27px; fill: var(--soluk); }
+
+  footer { display: grid; grid-template-columns: 1.1fr 1fr; gap: 3vw; padding: 0 3vw; border-top: 2px solid var(--cizgi);
+           align-items: center; overflow: hidden; }
+  #sicaklik { font-size: min(8vw, 15vh); font-weight: 700; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #ayrinti { font-size: min(2.3vw, 4.2vh); margin-top: 1.2vh; min-height: 1.4em; }
+  #ayrinti.kotu { color: var(--kirmizi); font-weight: 600; }
+  #sayac { font-size: min(1.7vw, 3vh); color: var(--soluk); margin-top: .8vh; font-variant-numeric: tabular-nums; }
+  #gunluk { list-style: none; padding: 0; font-size: min(1.8vw, 3.3vh); line-height: 1.6; white-space: nowrap; }
+  #gunluk li { color: var(--soluk); }
+  #gunluk li:first-child { color: var(--yazi); font-weight: 600; }
+  #gunluk li.iyi:first-child { color: var(--yesil); }
+  #gunluk li.kotu:first-child { color: var(--kirmizi); }
+</style>
+</head>
+<body>
+<svg id="ag" viewBox="0 0 1600 684" role="img" aria-label="Ağın çizimi: A, B, C ve D düğümleri">
+  <line id="AB" class="bag" x1="270" y1="320" x2="800" y2="140"/>
+  <line id="AC" class="bag" x1="270" y1="320" x2="800" y2="500"/>
+  <line id="BD" class="bag" x1="800" y1="140" x2="1330" y2="320"/>
+  <line id="CD" class="bag" x1="800" y1="500" x2="1330" y2="320"/>
+  <g id="paketler"></g>
+  <g id="A"><circle class="halka" cx="270" cy="320" r="86"/><text class="harf" x="270" y="322">A</text>
+    <text class="ad" x="270" y="450">Üretici</text><text class="kart" x="270" y="486">sıcaklığı ölçer</text></g>
+  <g id="B" class="tikla"><circle class="halka" cx="800" cy="140" r="86"/><text class="harf" x="800" y="142">B</text>
+    <text class="ad" x="800" y="268">Ara düğüm</text><text class="kart" x="800" y="304"></text></g>
+  <g id="C" class="tikla"><circle class="halka" cx="800" cy="500" r="86"/><text class="harf" x="800" y="502">C</text>
+    <text class="ad" x="800" y="626">Ara düğüm</text><text class="kart" x="800" y="656"></text></g>
+  <g id="D"><circle class="halka" cx="1330" cy="320" r="86"/><text class="harf" x="1330" y="322">D</text>
+    <text class="ad" x="1330" y="450">Tüketici</text><text class="kart" x="1330" y="486">veriyi ister</text></g>
+  <circle cx="54" cy="44" r="13" fill="var(--istek)"/><text class="aciklama" x="80" y="53">istek (Interest)</text>
+  <circle cx="54" cy="88" r="13" fill="var(--veri)"/><text class="aciklama" x="80" y="97">veri (Data)</text>
+</svg>
+<footer>
+  <div>
+    <div id="sicaklik">--</div>
+    <div id="ayrinti">Kartlar bekleniyor</div>
+    <div id="sayac"></div>
+  </div>
+  <ul id="gunluk"></ul>
+</footer>
+<script>
+const YER = {A: [270, 320], B: [800, 140], C: [800, 500], D: [1330, 320]};
+const KART_YAZISI = {acik: "", kapali: "KAPALI", kablo: "KABLOSU ÇEKİLDİ", baglaniyor: "ağa bağlanıyor", bilinmiyor: ""};
+const ADIM_MS = 210;  // çizimdeki paket yavaşlatılmıştır; gerçekte gidiş dönüş 0,1 saniye sürer
+const $ = id => document.getElementById(id);
+const KAPALI = ["kapali", "kablo", "baglaniyor"];
+const dugumler = {};
+let yol = null;       // D'nin kullandığı ara düğüm
+let istekBasi = 0;    // son isteğin çizimi ne zaman başladı
+
+function virgul(x, basamak) { return x.toFixed(basamak).replace(".", ","); }
+
+function yaz(metin, tur = "") {
+  const saat = new Date().toLocaleTimeString("tr-TR");
+  const li = document.createElement("li");
+  li.className = tur;
+  li.textContent = `${saat}  ${metin}`;
+  $("gunluk").prepend(li);
+  while ($("gunluk").children.length > 4) $("gunluk").lastChild.remove();
+}
+
+// Kullanılan yol kalın ve yeşil; kapalı düğümün bağlantıları kesik, D o yolu hâlâ kullanıyorsa kırmızı.
+function baglariCiz() {
+  for (const b of ["AB", "AC", "BD", "CD"]) {
+    $(b).classList.toggle("yol", yol !== null && b.includes(yol));
+    $(b).classList.toggle("kopuk", [...b].some(d => KAPALI.includes(dugumler[d])));
+  }
+}
+
+function ayrinti(metin, kotu = false) {
+  $("ayrinti").textContent = metin;
+  $("ayrinti").className = kotu ? "kotu" : "";
+}
+
+function dugumDurumu(d, durum) {
+  dugumler[d] = durum;
+  $(d).setAttribute("class", durum + ("BC".includes(d) ? " tikla" : ""));
+  if ("BC".includes(d)) $(d).querySelector(".kart").textContent = KART_YAZISI[durum];
+  baglariCiz();
+}
+
+// Paketi verilen düğümler arasında yürütür: ["D", "B"] tek adım, ["B", "A"] ...
+function yuru(yol, renk, gecikme) {
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("r", 21); c.setAttribute("fill", `var(--${renk})`); c.setAttribute("class", "paket");
+  $("paketler").append(c);
+  const kareler = yol.map(d => ({transform: `translate(${YER[d][0]}px, ${YER[d][1]}px)`, opacity: 1}));
+  c.animate(kareler, {duration: ADIM_MS * (yol.length - 1), delay: gecikme, easing: "linear"}).onfinish = () => c.remove();
+}
+
+const OLAY = {
+  durum(o) {
+    yol = o.yol;
+    for (const [d, durum] of Object.entries(o.dugumler)) dugumDurumu(d, durum);
+  },
+  dugum(o) {
+    const once = dugumler[o.dugum];
+    dugumDurumu(o.dugum, o.durum);
+    if (o.durum === "kablo") yaz(`${o.dugum} kartının kablosu çekildi`, "kotu");
+    if (o.durum === "kapali") yaz(`${o.dugum} kartı kapandı`, "kotu");
+    if (o.durum === "acik" && KAPALI.includes(once)) yaz(`${o.dugum} kartı yeniden ağda`, "iyi");
+    if (o.dugum === yol && KAPALI.includes(o.durum)) ayrinti(`${o.dugum} yanıt vermiyor`, true);
+  },
+  yol(o) {
+    yol = o.ara;
+    baglariCiz();
+    if (o.ara) yaz(`Yeni yol öğrenildi: A - ${o.ara} - D`, "iyi"); else yaz("Yol bozuldu, yeni yol aranıyor", "kotu");
+  },
+  istek(o) {
+    istekBasi = performance.now();
+    for (const ara of o.ara === "*" ? ["B", "C"] : [o.ara]) yuru(["D", ara], "istek", 0);
+  },
+  veri(o) {
+    $("sicaklik").textContent = o.sicaklik === null ? `${o.ms} ms` : `${virgul(o.sicaklik, 1)} °C`;
+    ayrinti(o.ara ? `${o.ara} üzerinden geldi, ${o.atlama} atlama, ${o.ms} ms` : "D'nin kendi önbelleğinden");
+    if (!o.ara) return;
+    const kalan = Math.max(0, istekBasi + ADIM_MS - performance.now());  // isteğin ilk adımı bitsin
+    yuru([o.ara, "A"], "istek", kalan);
+    yuru(["A", o.ara, "D"], "veri", kalan + ADIM_MS);
+  },
+  gelmedi(o) {
+    ayrinti("İsteğe yanıt gelmedi", true);
+  },
+  toparlandi(o) {
+    yaz(`${virgul(o.saniye, 1)} saniyede toparlandı: veri ${o.ara} üzerinden`, "iyi");
+  },
+};
+
+const akis = new EventSource("/olaylar");
+akis.onmessage = e => {
+  const o = JSON.parse(e.data);
+  OLAY[o.tur]?.(o);
+  if (o.istenen) $("sayac").textContent = `istenen ${o.istenen}, gelen ${o.gelen}`;
+};
+akis.onerror = () => ayrinti("Program kapalı: demo_baslat.bat dosyasını çalıştırın", true);
+for (const d of "BC") $(d).addEventListener("click", () => fetch(`/dugum/${d}`, {method: "POST"}));
+</script>
+</body>
+</html>

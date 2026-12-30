@@ -55,7 +55,8 @@ tools/seri_kayit.py            Takılı kartları bulur, kayıtlarını tek CSV'
 tools/deney.py                 Bölüm 7'deki deneyleri tek bilgisayardan sırayla yapar
 tools/analiz.py                Tek bir kaydın ölçümlerini ve grafiklerini çıkarır
 tools/ozet.py                  Bütün kayıtlardan raporun tablolarını üretir (olcumler/ozet/)
-docs/ADIM_ADIM.md              Yükleme, ilk deneme ve ölçüm adımları
+tools/demo.py  demo.html       Ağı tarayıcıda canlı gösterir (demo_baslat.bat ile çift tıklayarak açılır)
+docs/ADIM_ADIM.md              Yükleme, ilk deneme, ölçüm ve demo adımları
 docs/ornek_sim_sonuclari/      Beş düğümlü simülasyonun kayıtları ve grafikleri
 olcumler/                      Kartlardan alınan ham ölçüm kayıtları (CSV); özetleri olcumler/ozet/ içinde
 rapor/                         Proje raporunun bölümleri
@@ -144,6 +145,18 @@ Analizin verdikleri:
 Bilgisayara takılı olmayan düğümün iletim sayısı, deneyin başında ve sonunda okunan sayaçlarının farkıdır.
 Kartlar iki bilgisayara dağıtılırsa kayıtlar `+` ile birleştirilir (`bir.csv+iki.csv`); toparlanma süresi
 yalnızca aynı bilgisayarda kaydedilen düğümler arasında hesaplanır, çünkü iki bilgisayarın saatleri farklıdır.
+
+## 4. Canlı ekran (demo)
+
+```powershell
+python tools/demo.py                                           # ya da demo_baslat.bat dosyasına çift tıklayın
+```
+
+![Canlı ekran: B kapalı, veri C üzerinden geliyor](docs/canli_ekran.png)
+
+Tarayıcıda açılan sayfa kartların seri port kayıtlarından beslenir: D'nin her isteği, verinin geçtiği ara düğüm,
+kapanan kart ve ağın kaç saniyede toparlandığı görünür. Kablosu çekilip yeniden takılan kart kendiliğinden tanınır.
+Çizimdeki paketler yavaşlatılmıştır, gerçekte gidiş dönüş yaklaşık 0,1 saniye sürer.
 
 ## Seri port komutları
 
