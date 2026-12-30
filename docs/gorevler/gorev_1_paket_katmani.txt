@@ -10,9 +10,10 @@ https://github.com/ilaydarslan/YZM315-NDN-mesh
 Bu görevin konusu PAKET KATMANI. Kart gerekmiyor: testler GitHub'da kendiliğinden çalışıyor.
 
 ======================== GÖREV ========================
-İki yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
+Üç yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
   1) tests/test_paket.cpp        paket katmanının sınır durumlarını sınayan birim testleri
   2) rapor/2_paket_katmani.md    raporun paket katmanı bölümü, en fazla 1 sayfa
+  3) rapor/5_sorunlar.md         raporun karşılaşılan sorunlar bölümü, en fazla 1 sayfa
 
 ================ 1. DOSYA: tests/test_paket.cpp ================
 Kurallar:
@@ -100,8 +101,27 @@ sayı uydurma:
   bağlantı başlığı eklenir.
 - Testler: yukarıda yazdığın testlerin ne gösterdiği, iki üç cümle.
 
+================ 3. DOSYA: rapor/5_sorunlar.md ================
+Türkçe, sade, en fazla 400 kelime. "# 5. Karşılaşılan sorunlar" başlığıyla başlar. Her sorun için ne görüldü, nedeni
+neydi, nasıl çözüldü diye yaz. Cümleleri kendin kur; yalnızca aşağıdaki bilgileri kullan, sayı uydurma:
+- Paket kaybı: kart ağa yeni girince ilk onlarca paketin çoğu kayboluyordu. İlk tahmin zayıf sinyaldi, yanlış çıktı.
+  Wi-Fi çipinin kendi sayaçları okununca neden bulundu: çip en yüksek hızdan (65-72 Mbps) başlıyor, telefon bu
+  paketleri alamıyor. 102 paketin 36'sı kayboldu, 243 kez yeniden gönderildi. Hız 11 Mbps'e sabitlenince kayıp 0,
+  yeniden gönderme 3 oldu.
+- Hotspot beklenmiyordu: kütüphane ağı yaklaşık 15 saniye arayıp vazgeçiyor. Artık bağlanana kadar yeniden deneniyor.
+- Kopma anlaşılmıyordu: WiFi.status() yalnızca IP adresine bakıyor, hotspot kapanınca adres silinmiyor. Durum artık
+  doğrudan Wi-Fi çipine soruluyor.
+- Çok noktaya yayın süzgeci: çip, bildirilmeyen adresleri süzebiliyor; kütüphane NDN adresini bildirmiyor. NDN grubunun
+  MAC adresi (01:00:5E:00:17:AA) süzgece elle eklendi.
+- İmza türü: Data'nın her bitini tek tek bozan bir denemede, yalnızca imza türü baytı bozulunca imzanın hiç
+  denetlenmediği görüldü. Artık DigestSha256 dışındaki türler reddediliyor; senin (c) testin bunu kalıcı olarak denetler.
+- USB girişi yetmedi: bilgisayarda üç giriş vardı. A taşınabilir şarj cihazına bağlandı ve kablosuz yönetildi
+  ("uzak A <komut>"); iletim sayısı, deneyin başında ve sonunda okunan sayaçlarından hesaplandı.
+- Bilinen sınırlar: erişim noktasının dağıttığı çok noktaya yayın onaylanmaz ve yeniden gönderilmez, tüketici de
+  kaybolan paketi yeniden istemez; sinyal zayıflayınca karşılanma oranı düşer. "uzak" komutu şifresizdir.
+
 ======================== TESLİM ========================
-1. İki dosyayı ayrı kod kutularında, eksiksiz ver.
+1. Üç dosyayı ayrı kod kutularında, eksiksiz ver.
 2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
    - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
      (404 çıkarsa ya giriş yapmamışımdır ya da davet daha gönderilmemiştir.)
@@ -114,6 +134,8 @@ sayı uydurma:
      https://github.com/ilaydarslan/YZM315-NDN-mesh/edit/main/tests/test_paket.cpp sayfasından yenisini koydur.
      Test bir beklentiyi tutturamıyorsa beklentiyi değiştirme, bana söyle: kodda hata bulmuş olabiliriz.
    - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/2_paket_katmani.md sayfasında ikinci
-     dosya için aynısını yap. Mesaj: "Rapor: paket katmanı (yapay zekâ: ADI), closes #1".
+     dosya için aynısını yap. Mesaj: "Rapor: paket katmanı (yapay zekâ: ADI)".
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/5_sorunlar.md sayfasında üçüncü
+     dosya için aynısını yap. Mesaj: "Rapor: karşılaşılan sorunlar (yapay zekâ: ADI)".
 3. En sonda paket katmanını ve testleri sade bir dille 10 cümleyle özetle. Konuyu anladığımı görmek için bana 3 soru
    sor ve yanıtlarımı düzelt.

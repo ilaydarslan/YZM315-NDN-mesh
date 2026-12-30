@@ -57,7 +57,7 @@ tools/analiz.py                Tek bir kaydın ölçümlerini ve grafiklerini ç
 tools/ozet.py                  Bütün kayıtlardan raporun tablolarını üretir (olcumler/ozet/)
 tools/demo.py  demo.html       Ağı tarayıcıda canlı gösterir (demo_baslat.bat ile çift tıklayarak açılır)
 docs/ADIM_ADIM.md              Yükleme, ilk deneme, ölçüm ve demo adımları
-docs/gorevler/                 Grup üyelerinin görev tarifleri (Issues sekmesindeki kayıtlar bunlara bağlanır)
+docs/gorevler/                 Grup üyelerinin görev tarifleri (testler, grafikler, rapor bölümleri)
 docs/ornek_sim_sonuclari/      Beş düğümlü simülasyonun kayıtları ve grafikleri
 olcumler/                      Kartlardan alınan ham ölçüm kayıtları (CSV); özetleri olcumler/ozet/ içinde
 rapor/                         Proje raporunun bölümleri

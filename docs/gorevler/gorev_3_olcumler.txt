@@ -33,7 +33,8 @@ toparlanma.csv sütunları:
 Şunları hazırla. Depodaki başka hiçbir dosyaya dokunma.
   1) tools/grafikler.py        üç CSV'den altı grafik çizen betik
   2) rapor/4_olcumler.md       raporun ölçüm bölümü, grafiklerle birlikte en fazla 3,5 sayfa
-  3) altı PNG dosyası          kod çalıştırabiliyorsan betiği çalıştırıp bana indirt
+  3) rapor/6_hazir_kod_ve_is_bolumu.md   raporun hazır kod, yapay zekâ ve iş bölümü kısmı, yarım sayfa
+  4) altı PNG dosyası          kod çalıştırabiliyorsan betiği çalıştırıp bana indirt
 
 ================ 1. DOSYA: tools/grafikler.py ================
 - Python 3, yalnızca matplotlib (matplotlib.use("Agg")) ve standart kütüphane (csv, pathlib, statistics). pandas yok.
@@ -166,8 +167,22 @@ YÖNTEM VE YORUM İÇİN BİLGİLER (doğru oldukları denetlendi, kendi cümlel
 - Bellek: tabloların boyu derleme zamanında sabittir, çalışırken bellek ayrılmaz. FIB'de tek kayıt vardır, çünkü ağda tek
   üretici (A) bulunur; önbellek 12 kayıtta dolar ve en uzun süredir kullanılmayan kayıt çıkar.
 
+================ 3. DOSYA: rapor/6_hazir_kod_ve_is_bolumu.md ================
+Türkçe, sade, en fazla yarım sayfa. "# 6. Hazır kod, yapay zekâ kullanımı ve iş bölümü" başlığıyla başlar, üç alt başlığı
+vardır. Yalnızca aşağıdaki bilgileri ve benim vereceğim adları kullan:
+- Hazır kod ve araçlar (tablo): arduino-pico 6.5.0 (Earle Philhower): Wi-Fi, UDP/IP, seri port, sıcaklık sensörü.
+  arduino-cli 1.6.1: kartlar için derleme. Python, pyserial, matplotlib: kayıt toplama ve grafikler. GitHub Actions,
+  CMake, g++: testler. Hazır NDN kütüphanesi kullanılmadı; TLV, PIT, FIB, CS, stratejiler ve SHA-256 projede yazıldı.
+- Yapay zekâ: çekirdek kod, kart programı ve ölçüm araçları Claude (Anthropic) ile yazıldı. Testler, grafikler ve rapor
+  bölümleri, ilgili üyenin kullandığı yapay zekâ aracıyla hazırlandı; araçların adı commit mesajlarında yazar.
+- İş bölümü (tablo; sütunlar: üye, yaptığı iş, kullandığı yapay zekâ). Dört üyenin adını ve kullandığı aracı bana sor:
+    depo sahibi: kartların kurulumu ve ölçümler, çekirdek kod ve araçlar, raporun birleştirilmesi (Claude)
+    1. görev: paket katmanı testleri, raporun 2. ve 5. bölümleri
+    2. görev: tablo testleri, raporun 1. ve 3. bölümleri
+    3. görev: ölçüm grafikleri, raporun 4. ve 6. bölümleri
+
 ======================== TESLİM ========================
-1. İki dosyayı ayrı kod kutularında, eksiksiz ver. Kod çalıştırabiliyorsan önce betiği yüklediğim CSV'lerle çalıştır,
+1. Üç dosyayı ayrı kod kutularında, eksiksiz ver. Kod çalıştırabiliyorsan önce betiği yüklediğim CSV'lerle çalıştır,
    grafikleri bana göster ve indirt.
 2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
    - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
@@ -184,6 +199,8 @@ YÖNTEM VE YORUM İÇİN BİLGİLER (doğru oldukları denetlendi, kendi cümlel
      https://github.com/ilaydarslan/YZM315-NDN-mesh/upload/main/rapor/grafikler sayfasına altısını sürükletip
      commit ettir. Mesaj: "Ölçüm grafikleri".
    - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/4_olcumler.md sayfasında ikinci dosya
-     için aynısını yap. Mesaj: "Rapor: ölçümler ve yorum (yapay zekâ: ADI), closes #3".
+     için aynısını yap. Mesaj: "Rapor: ölçümler ve yorum (yapay zekâ: ADI)".
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/6_hazir_kod_ve_is_bolumu.md
+     sayfasında üçüncü dosya için aynısını yap. Mesaj: "Rapor: hazır kod ve iş bölümü (yapay zekâ: ADI)".
 3. En sonda ölçümleri sade bir dille 12 cümleyle özetle: ne ölçüldü, ne çıktı, neden öyle çıktı. Konuyu anladığımı
    görmek için bana 3 soru sor ve yanıtlarımı düzelt.

@@ -10,9 +10,10 @@ https://github.com/ilaydarslan/YZM315-NDN-mesh
 Bu görevin konusu İLETİCİ, TABLOLAR ve TASARIM. Kart gerekmiyor: testler GitHub'da kendiliğinden çalışıyor.
 
 ======================== GÖREV ========================
-İki yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
+Üç yeni dosya hazırla. Depodaki başka hiçbir dosyaya dokunma.
   1) tests/test_tablolar.cpp            dört tablonun (PIT, FIB, CS, Dead Nonce List) sınır durumlarını sınayan testler
   2) rapor/3_iletici_ve_tasarim.md      raporun iletici ve tasarım bölümü, en fazla 2 sayfa
+  3) rapor/1_giris_ve_donanim.md        raporun giriş bölümü, en fazla 1,5 sayfa
 
 ================ 1. DOSYA: tests/test_tablolar.cpp ================
 Kurallar:
@@ -130,8 +131,31 @@ Yalnızca aşağıdaki bilgileri ve koddan gördüklerini kullan, sayı uydurma:
 - Yukarıdaki sınıfları gösteren küçük bir Mermaid sınıf diyagramı (en çok 10 kutu).
 - Testlerin ne gösterdiği, iki üç cümle.
 
+================ 3. DOSYA: rapor/1_giris_ve_donanim.md ================
+Türkçe, sade, en fazla 550 kelime. "# 1. Giriş, donanım ve ağ düzeni" başlığıyla başlar. Alt başlıklar: Amaç; Donanım;
+Ağ düzeni; Yazılımın parçaları. Cümleleri kendin kur; yalnızca aşağıdaki bilgileri kullan, sayı uydurma:
+- Amaç: Pico kartlarında küçük bir NDN iletici yazmak ve dört düğümlü, çok atlamalı bir ağ kurmak. NDN'de paket bir
+  makinenin adresine değil, verinin adına gönderilir. Tüketici /mesh/A/temp/42 adlı Interest'i yollar, veriye sahip olan
+  bir düğüm aynı adla Data döndürür. B ya da C kapanırsa ağ kimse dokunmadan öbür yoldan sürer.
+- Donanım (tablo): A = Raspberry Pi Pico 2 W (RP2350, 520 KB RAM), üretici, dahili sıcaklık sensörünü yayınlar.
+  B ve C = Pico WH (RP2040, 264 KB RAM), ara düğüm. D = Pico WH, tüketici.
+- Ödevden sapma: G1 dört Pico 2 W ister; eldeki kartlar bir Pico 2 W ve üç Pico WH idi. Wi-Fi çipleri (CYW43439) ve
+  gönderdikleri paketler aynıdır. Program küçük kartın RAM'inin %34'ünü kullanır. Aynı kod iki kart için ayrı derlenir.
+  Hangi ölçümün hangi kartta alındığı kayıtlarda yazar (STATS satırındaki kart=).
+- Kurulum: B, C ve D bilgisayara, A taşınabilir şarj cihazına bağlıydı; A'nın sayaçları kablosuz okundu.
+- Ağ: kartlar bir telefonun 2,4 GHz erişim noktasına bağlanır. NDN paketleri UDP içinde 224.0.23.170:56363 çok noktaya
+  yayın adresine gider. Herkes herkesi duyar; çok atlamalı yapıyı komşu filtresi kurar: her düğüm yalnızca komşu
+  listesindekilerin paketini kabul eder. Komşular: A: B, C / B: A, D / C: A, D / D: B, C (küçük bir metin çizimi yap).
+- Bu, ödevdeki referans topolojinin E çıkarılmış hâlidir (Bölüm 4.2); en uzun yol iki atlamadır. Üç atlama ölçümü için
+  komşu listeleri çalışırken "komsu" komutuyla değiştirilip kartlar A-B-C-D diye tek hatta dizildi, kod değişmedi.
+- Bağlantı başlığı: her UDP yükünün başına 4 bayt eklenir: 'N', sürüm, gönderen, alıcı ('*' = bütün komşular). Alıcı,
+  paketin hangi komşudan geldiğini IP adresine bakmadan bilir.
+- Yazılımın parçaları (tablo, ödev Bölüm 4.3 -> dosya): yüz -> link ve ndn_mesh_node.ino; paket katmanı -> tlv, name,
+  packet, sha256; iletici -> forwarder, tables, strategy; uygulama -> apps; kayıt -> log. Karta özgü olan yalnızca .ino
+  dosyasıdır; geri kalan kod kartta, simülatörde ve testlerde aynıdır.
+
 ======================== TESLİM ========================
-1. İki dosyayı ayrı kod kutularında, eksiksiz ver.
+1. Üç dosyayı ayrı kod kutularında, eksiksiz ver.
 2. Sonra beni şu adımlardan geçir (her adımda "oldu" dememi bekle):
    - GitHub'da giriş yap ve depo davetini kabul et: https://github.com/ilaydarslan/YZM315-NDN-mesh/invitations
      (404 çıkarsa ya giriş yapmamışımdır ya da davet daha gönderilmemiştir.)
@@ -144,6 +168,8 @@ Yalnızca aşağıdaki bilgileri ve koddan gördüklerini kullan, sayı uydurma:
      https://github.com/ilaydarslan/YZM315-NDN-mesh/edit/main/tests/test_tablolar.cpp sayfasından yenisini koydur.
      Test bir beklentiyi tutturamıyorsa beklentiyi değiştirme, bana söyle: kodda hata bulmuş olabiliriz.
    - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/3_iletici_ve_tasarim.md sayfasında
-     ikinci dosya için aynısını yap. Mesaj: "Rapor: iletici ve tasarım (yapay zekâ: ADI), closes #2".
+     ikinci dosya için aynısını yap. Mesaj: "Rapor: iletici ve tasarım (yapay zekâ: ADI)".
+   - https://github.com/ilaydarslan/YZM315-NDN-mesh/new/main?filename=rapor/1_giris_ve_donanim.md sayfasında
+     üçüncü dosya için aynısını yap. Mesaj: "Rapor: giriş ve donanım (yapay zekâ: ADI)".
 3. En sonda ileticiyi, dört tabloyu ve tasarım desenlerini sade bir dille 12 cümleyle özetle. Konuyu anladığımı
    görmek için bana 3 soru sor ve yanıtlarımı düzelt.
