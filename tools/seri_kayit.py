@@ -78,17 +78,28 @@ class Kart:
         self.seri.write((komut + "\n").encode())
 
 
+GETIREN = {}  # düğüm -> son Data'yı getiren komşu; ekranda "B üzerinden" yazmak için
+
+
 def ozet(satir):
     """Önemli bir olayı insan diliyle yazar; önemsizse None döner."""
     p = satir.split(",")
     if len(p) != 9:
         return None
     _, dugum, olay, _, ad, _, yuz, deger, bilgi = p
-    if olay == "APP_RX":
+    if olay == "SAT":
+        GETIREN[dugum] = yuz
+    if olay == "APP_RX":  # Data ağdan geldiyse hemen öncesinde SAT vardır, yoksa kartın kendi önbelleğindendir
         atlama = re.search(r"h=(\d+)", bilgi)
         sicaklik = re.search(r"t=(-?[\d.]+)", bilgi)
-        return (f"[{dugum}] {ad} geldi: {deger} ms" + (f", {atlama.group(1)} atlama" if atlama else "")
-                + (f", {sicaklik.group(1)} °C" if sicaklik else ""))
+        komsu = GETIREN.pop(dugum, None)
+        if komsu is None:
+            yol = ", kendi önbelleğinden"
+        elif atlama:
+            yol = f", {atlama.group(1)} atlama" + (f", {komsu} üzerinden" if atlama.group(1) != "1" else "")
+        else:
+            yol = ""
+        return f"[{dugum}] {ad} geldi: {deger} ms{yol}" + (f", {sicaklik.group(1)} °C" if sicaklik else "")
     if olay == "APP_TO":
         return f"[{dugum}] {ad} GELMEDİ ({deger} ms beklendi)"
     if olay == "APP_DONE":

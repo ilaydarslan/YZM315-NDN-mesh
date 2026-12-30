@@ -1,5 +1,7 @@
 # NDN Mesh: Pico kartlarında adlandırılmış veri ağı
 
+[![testler](https://github.com/ilaydarslan/YZM315-NDN-mesh/actions/workflows/testler.yml/badge.svg)](https://github.com/ilaydarslan/YZM315-NDN-mesh/actions/workflows/testler.yml)
+
 Raspberry Pi Pico kartlarında çalışan küçük bir NDN (Named Data Networking) iletici ve onunla kurulan dört
 düğümlü, çok atlamalı ağ. D düğümü A'nın sıcaklığını adıyla ister (`/mesh/A/temp/42`), veri B ya da C
 üzerinden gelir. B kapanırsa ağ kimse dokunmadan C üzerinden yeni yolu öğrenir.
@@ -12,9 +14,9 @@ graph LR
 
 **Kartları yükleyip denemek ve ölçüm yapmak için: [docs/ADIM_ADIM.md](docs/ADIM_ADIM.md)**
 
-> **Durum (30 Aralık 2026):** Dört kart, telefonun erişim noktası üzerinden birlikte çalışıyor: iki ve üç
-> atlamalı veri alışverişi ile ara düğüm arızasından sonra toparlanma gerçek kartlarda görüldü. İlk ölçümler
-> `olcumler/` klasöründe. **10 dakikalık kesintisiz çalışma ve iki ek arıza deneyi henüz yapılmadı.**
+> **Durum (30 Aralık 2026):** Dört kart, telefonun erişim noktası üzerinden birlikte çalışıyor ve ödevdeki bütün
+> ölçümler gerçek kartlarda alındı. 10 dakikalık kesintisiz çalışmada 600 isteğin 599'u karşılandı. Rapor `rapor/`
+> klasöründe yazılıyor.
 
 ## Kart düzeni
 
@@ -47,14 +49,17 @@ firmware/ndn_mesh_node/        Karta yüklenen program
     node.*                     Hepsini birleştiren düğüm + seri port komutları
     config.h                   Tablo boyutları ve süreler (derleme zamanında sabit)
 sim/sim_main.cpp               Çekirdeği bilgisayarda 4 ya da 5 düğümle çalıştıran simülatör
-tests/test_main.cpp            Birim testleri
+tests/test_*.cpp               Birim testleri (her dosya ayrı bir program), ortak parçalar test_util.h içinde
 tools/derle.py                 Her kart için ayrı .uf2 dosyası üretir
 tools/seri_kayit.py            Takılı kartları bulur, kayıtlarını tek CSV'de toplar, komut gönderir
 tools/deney.py                 Bölüm 7'deki deneyleri tek bilgisayardan sırayla yapar
-tools/analiz.py                Bölüm 7 ölçümlerini ve grafikleri çıkarır
+tools/analiz.py                Tek bir kaydın ölçümlerini ve grafiklerini çıkarır
+tools/ozet.py                  Bütün kayıtlardan raporun tablolarını üretir (olcumler/ozet/)
 docs/ADIM_ADIM.md              Yükleme, ilk deneme ve ölçüm adımları
 docs/ornek_sim_sonuclari/      Beş düğümlü simülasyonun kayıtları ve grafikleri
-olcumler/                      Kartlardan alınan ham ölçüm kayıtları (CSV)
+olcumler/                      Kartlardan alınan ham ölçüm kayıtları (CSV); özetleri olcumler/ozet/ içinde
+rapor/                         Proje raporunun bölümleri
+.github/workflows/testler.yml  Her commit'te testleri GitHub'da kendiliğinden çalıştırır
 ```
 
 ## Gereksinimler nerede karşılanıyor?
@@ -80,13 +85,14 @@ C++17 destekleyen bir g++ yeter:
 
 ```bash
 g++ -std=c++17 -O2 -Ifirmware/ndn_mesh_node/src tests/test_main.cpp firmware/ndn_mesh_node/src/ndnmesh/*.cpp -o testler
-./testler                                       # 69 kontrol, 0 hata beklenir
+./testler                                       # "0 hata" beklenir; öbür tests/test_*.cpp dosyaları da böyle derlenir
 g++ -std=c++17 -O2 -Ifirmware/ndn_mesh_node/src sim/sim_main.cpp firmware/ndn_mesh_node/src/ndnmesh/*.cpp -o ndn_sim
 ./ndn_sim ariza --dugum-sayisi 4                # sim_ariza.csv üretir
 python tools/analiz.py sim_ariza.csv --grafik grafikler
 ```
 
-CMake kullananlar için: `cmake -S . -B build/pc && cmake --build build/pc`.
+CMake kullananlar için: `cmake -S . -B build/pc && cmake --build build/pc && ctest --test-dir build/pc`. GitHub
+Actions her commit'te aynısını bellek hatası denetimiyle (`-DSANITIZE=ON`) yapar.
 
 Senaryolar: `rtt`, `cs`, `strateji`, `ariza`, `uzun` (10 dk), `hat` (4 düğümle 3 atlama). Seçenekler:
 `--strateji taskin|ogrenme`, `--cs ac|kapat|ara`, `--kayip 0.02`, `--tohum 3`, `--dugum-sayisi 4|5`. `--cs ara`
@@ -121,7 +127,8 @@ deneyler tek komutla yapılır; A başka bir USB güç kaynağında durabilir, k
 
 ```powershell
 python tools/deney.py                                          # olcumler/rtt.csv, olcumler/hat.csv ...
-python tools/analiz.py olcumler/rtt.csv --grafik grafikler/rtt
+python tools/ozet.py                                           # bütün kayıtlardan olcumler/ozet/
+python tools/analiz.py olcumler/rtt.csv --grafik grafikler/rtt # tek kaydın ayrıntısı
 ```
 
 Analizin verdikleri:
@@ -236,22 +243,25 @@ sayaçlara karışmaz.
 USB yığınlarıyla birlikte statik RAM Pico WH'de 89 KB (%34), Pico 2 W'de 90 KB (%17). Çalışırken boş yığın Pico
 WH'de 172.496, Pico 2 W'de 433.760 bayttır ve ölçümler boyunca değişmedi.
 
-## Kart sonuçları (ön ölçüm, 30 Aralık 2026)
+## Kart sonuçları (30 Aralık 2026)
 
-Dört kart, telefon erişim noktası, sinyal -38 ile -57 dBm arası. Her deneyde 200 Interest, 200 ms arayla.
+Dört kart, telefon erişim noktası, aksi yazmıyorsa 200 istek ve 200 ms aralık. Tabloların tamamı
+[olcumler/ozet/SONUCLAR.md](olcumler/ozet/SONUCLAR.md) içindedir; `tools/ozet.py` ham kayıtlardan üretir.
 
 | Ölçüm | Sonuç |
 |---|---|
-| RTT ortalama / ortanca / %95, 1 atlama (B) | 18,7 / 18 / 24 ms |
-| RTT ortalama / ortanca / %95, 2 atlama (D) | 60,5 / 59 / 84 ms |
-| RTT ortalama / ortanca / %95, 3 atlama (D, A-B-C-D hattı) | 111,8 / 108 / 158,5 ms |
-| Karşılanma, 1 / 2 / 3 atlama | %94,5 / %93 / %91,5 |
-| Toplam iletim, taşkın / öğrenme | 980 / 786 |
-| Toplam iletim, 10 ad yinelenirken CS kapalı / yalnız ara düğümler / hepsi | 775 / 398 / 47 |
-| Aynı deneyde ortalama RTT | 63,8 / 20,2 / 3,7 ms |
-| Ara düğüm kapanınca toparlanma (InterestLifetime 1 s, 10 arıza) | ortanca 1,25 s, en uzun 1,49 s |
+| RTT ortalama / ortanca / %95, 1 atlama (B) | 17,4 / 17 / 23 ms |
+| RTT ortalama / ortanca / %95, 2 atlama (D) | 62,7 / 63 / 83 ms |
+| RTT ortalama / ortanca / %95, 3 atlama (D, A-B-C-D hattı) | 106,4 / 108 / 139,1 ms |
+| Karşılanan istek, 1 / 2 / 3 atlama | 200 / 199 / 199 (200'er istekten) |
+| 10 dakika kesintisiz, saniyede bir istek | 599 / 600 |
+| Toplam iletim, taşkın / öğrenme | 1000 / 800 |
+| Toplam iletim, 10 ad yinelenirken CS kapalı / yalnız ara düğümler / hepsi | 800 / 418 / 40 |
+| Aynı deneyde ortalama RTT | 64,9 / 19,7 / 3,2 ms |
+| Ara düğüm kapanınca toparlanma, InterestLifetime 0,5 / 1 / 2 sn (10'ar arızanın ortancası) | 0,74 / 1,25 / 2,37 sn |
 
-Ham kayıtlar `olcumler/` içinde.
+`olcumler/ilk_oturum/` aynı deneylerin bir bölümünün daha zayıf sinyalle alınmış ilk kayıtlarıdır (ortalama -43 dBm, son
+oturumda -34 dBm): RTT yaklaşık aynı, karşılanma %91-95.
 
 ## Simülasyon sonuçları (donanım değil!)
 
@@ -272,7 +282,9 @@ Taşkın kesintisiz sürer çünkü C yolu zaten kullanılmaktadır; karşılı�
 ## Bilinen sınırlar
 
 - Erişim noktasının dağıttığı çok noktaya yayın onaylanmaz ve yeniden gönderilmez. Kaybolan paketi tüketici
-  yeniden istemez; bu yüzden gerçek ağda karşılanma oranı %100'ün altında kalır.
+  yeniden istemez; bu yüzden sinyal zayıfladıkça karşılanma oranı düşer.
+- Ağ yaklaşık 0,3 saniyeden uzun sessiz kalınca ilk paket 35 ms kadar gecikir ("İstek aralığının etkisi" tablosu). Kartların güç
+  tasarrufu kapalıdır; gecikme büyük olasılıkla telefonun erişim noktasındandır.
 - `uzak` komutu şifresizdir: aynı Wi-Fi ağındaki biri kartlara komut gönderebilir. Yalnızca deney içindir.
 - Kütüphanenin UDP alım kuyruğu yaklaşık dört paket tutar; ani yığılmada fazlası düşer.
 - Yayın bastırma (komşu aynı Interest'i yaymışsa kendi yayınını iptal etme) yok; eklenirse taşkın maliyeti düşer.

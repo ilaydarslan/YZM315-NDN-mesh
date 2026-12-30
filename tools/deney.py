@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """deney.py - Ödevin 7. bölümündeki ölçümleri tek bilgisayardan sırayla yapar.
 
-  python tools/deney.py                   uzun dışındaki bütün deneyler (yaklaşık 12 dakika)
+  python tools/deney.py                   uzun dışındaki bütün deneyler (yaklaşık 15 dakika)
   python tools/deney.py rtt ariza         yalnızca seçilenler
   python tools/deney.py uzun              10 dakikalık kesintisiz çalışma
   python tools/deney.py --adet 20         kısa deneme (her deneyde 200 yerine 20 istek)
@@ -51,6 +51,9 @@ DENEYLER = {
     "ogrenme": ("öğrenme stratejisi: istek öğrenilen yoldan",
                 [(HEPSI, "cs kapat")],
                 ["D iste A temp 200 {n}"]),
+    "aralik": ("istek aralığının etkisi: ağ sessiz kalınca ilk paket gecikiyor mu?",
+               [(HEPSI, "cs kapat")],
+               [f"D iste A ping {ms} 100" for ms in (100, 200, 400, 700, 1000)]),
     # Arıza deneylerinde yalnızca Interest'in ömrü (son sayı, ms) değişir: yol, ömür dolunca silinir.
     "ariza": ("D'nin kullandığı ara düğüm kapanır, trafik öbürüne geçer; Interest ömrü 1 sn",
               [], ["D iste A temp 250 0 0 1000"]),

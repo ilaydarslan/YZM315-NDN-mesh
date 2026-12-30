@@ -1,5 +1,5 @@
-# Her commit'te kendiliğinden çalışır: çekirdeği derler, testleri ve simülatörü çalıştırır.
-# Sonuç deponun "Actions" sekmesinde.
+# Her commit'te kendiliğinden çalışır: çekirdeği derler, testleri ve simülatörü çalıştırır,
+# ölçüm kayıtlarından raporun tablolarını yeniden üretir. Sonuç deponun "Actions" sekmesinde.
 name: testler
 
 on:
@@ -27,3 +27,28 @@ jobs:
         run: |
           ./build/pc/ndn_sim ariza --dugum-sayisi 4
           python3 tools/analiz.py sim_ariza.csv
+
+  olcumler:
+    name: Ölçüm tabloları ve grafikler
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tablolar ham kayıtlarla aynı mı?
+        run: |
+          python3 tools/ozet.py --cikti /tmp/ozet
+          diff -r olcumler/ozet /tmp/ozet
+          cat /tmp/ozet/SONUCLAR.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v7
+        if: hashFiles('tools/grafikler.py') != ''
+        with:
+          python-version: "3.13"
+      - name: Rapor grafikleri
+        if: hashFiles('tools/grafikler.py') != ''
+        run: |
+          pip install matplotlib
+          python tools/grafikler.py
+      - uses: actions/upload-artifact@v7
+        if: hashFiles('tools/grafikler.py') != ''
+        with:
+          name: grafikler
+          path: rapor/grafikler/

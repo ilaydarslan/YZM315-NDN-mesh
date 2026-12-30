@@ -63,10 +63,15 @@ Yanlış dosya sürüklerseniz kart bozulmaz; baştan başlayıp doğrusunu yük
 ## 4. Dört kart birlikte
 
 B, C ve D laptopa, A powerbank'e takılı ve ışıkları yanıyorken `python tools/seri_kayit.py` ile başlayıp
-`D iste A ping 1000 10` yazın. Satırların sonunda **2 atlama** yazmalı. Sonra `D iste A temp 1000` ile sıcaklık
-gelir. `B dugum kapat` yazınca (B'nin ışığı söner) birkaç `GELMEDİ` satırından sonra veri C üzerinden gelmeye
-devam etmelidir. Demoda B'nin kablosunu çekmek de aynı işi görür. Hiç `GELMEDİ` çıkmazsa D zaten C yolunu
-kullanıyordur; `C dugum kapat` deneyin.
+`D iste A ping 1000 10` yazın. Satırlarda iki atlama ve verinin hangi ara düğümden geldiği yazmalı:
+
+```
+[D] /mesh/A/ping/0 geldi: 62 ms, 2 atlama, B üzerinden
+```
+
+Sonra `D iste A temp 1000` ile sıcaklık gelir. Veri B üzerinden geliyorsa `B dugum kapat` yazın (B'nin ışığı söner):
+birkaç `GELMEDİ` satırından sonra veri C üzerinden gelmeye devam etmelidir. Veri C üzerinden geliyorsa C'yi kapatın.
+Demoda o kartın kablosunu çekmek de aynı işi görür.
 
 Laptopa takılı olmayan karta da komut yazılabilir (`A durum`): komut kablosuz gider.
 
@@ -79,7 +84,7 @@ python tools/deney.py
 python tools/deney.py uzun
 ```
 
-İlk komut bütün deneyleri sırayla yapar (yaklaşık 12 dakika), ikincisi 10 dakikalık kesintisiz çalışmadır. Bu
+İlk komut bütün deneyleri sırayla yapar (yaklaşık 15 dakika), ikincisi 10 dakikalık kesintisiz çalışmadır. Bu
 sırada kartlara dokunmayın, laptopun kapağını kapatmayın, telefonu kartların yakınında tutun ve hotspot'a başka
 cihaz bağlamayın. Tek bir deneyi yinelemek için adını yazın: `python tools/deney.py rtt`.
 
@@ -91,6 +96,7 @@ cihaz bağlamayın. Tek bir deneyi yinelemek için adını yazın: `python tools
 | `taskin`, `ogrenme` | Aynı istekler iki stratejiyle; ağdaki toplam iletim sayısı karşılaştırılır |
 | `ariza` | D'nin kullandığı ara düğüm 10 kez kapatılır, verinin öbür yoldan gelme süresi ölçülür |
 | `ariza_500`, `ariza_2000` | Aynı arıza, Interest'in ömrü 0,5 sn ve 2 sn iken |
+| `aralik` | İstekler 0,1 saniyeden 1 saniyeye kadar seyrekleşince gecikme nasıl değişiyor? |
 | `uzun` | 10 dakika boyunca saniyede bir istek |
 
 Her deneyden önce kartlar `sifirla` komutuyla açılıştaki hâline döner, kabloları çıkarıp takmak gerekmez.
@@ -100,6 +106,11 @@ Kayıtlar `olcumler/<deney>.csv` olur; aynı deney yinelenirse eskisi silinmez, 
 Analiz ve grafikler:
 
 ```
+python tools/ozet.py
 python tools/analiz.py olcumler/rtt.csv --grafik grafikler/rtt
 python tools/analiz.py --karsilastir olcumler/taskin.csv olcumler/ogrenme.csv
 ```
+
+`ozet.py` bütün kayıtlardan raporun tablolarını üretir: `olcumler/ozet/SONUCLAR.md`. Deneyleri yineledikten sonra
+çalıştırın. Aynı ada numara eklenmiş kayıtlar (`rtt_2.csv`) özete girmez; yeni ölçüm kullanılacaksa eskisini
+başka bir klasöre taşıyın.
