@@ -1,0 +1,29 @@
+# Her commit'te kendiliğinden çalışır: çekirdeği derler, testleri ve simülatörü çalıştırır.
+# Sonuç deponun "Actions" sekmesinde.
+name: testler
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cekirdek:
+    name: Birim testleri ve simülatör
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Derle (bellek hatası denetimiyle)
+        run: |
+          cmake -S . -B build/pc -DSANITIZE=ON
+          cmake --build build/pc --parallel
+      - name: Birim testleri
+        run: ctest --test-dir build/pc --verbose
+      - name: Simülasyon (dört düğüm, ara düğüm arızası)
+        run: |
+          ./build/pc/ndn_sim ariza --dugum-sayisi 4
+          python3 tools/analiz.py sim_ariza.csv

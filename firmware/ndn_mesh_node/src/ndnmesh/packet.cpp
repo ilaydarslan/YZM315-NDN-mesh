@@ -186,12 +186,13 @@ Data::DecodeResult Data::decode(const uint8_t* wire, size_t len, bool verifyDige
   }
   if (dec.hasError() || !haveSigInfo || sigValue == nullptr) return DecodeResult::Malformed;
 
-  if (verifyDigest && signatureType == tlv::DigestSha256) {
+  if (verifyDigest) {
+    // Ağımızda tek imza türü DigestSha256'dır. Başka türü doğrulayamayız; kabul etseydik yalnızca tür
+    // baytı bozulmuş bir paket imza denetiminden kaçardı.
+    if (signatureType != tlv::DigestSha256 || sigValueLen != 32) return DecodeResult::BadSignature;
     uint8_t digest[32];
     Sha256::hash(signedStart, static_cast<size_t>(signedEnd - signedStart), digest);
-    if (sigValueLen != 32 || memcmp(digest, sigValue, 32) != 0) {
-      return DecodeResult::BadSignature;
-    }
+    if (memcmp(digest, sigValue, 32) != 0) return DecodeResult::BadSignature;
   }
   return DecodeResult::Ok;
 }

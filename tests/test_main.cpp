@@ -1,60 +1,12 @@
-// test_main.cpp - Çekirdek kod için birim testleri (G2-G6 ve öğrenme davranışı).
-// Derleme: cmake --build build && ./build/ndn_testler
+// test_main.cpp - Çekirdek kod için birim testleri (G2-G6, öğrenme, seri port komutları).
+// Derleme: README, Bölüm 1. Ortak parçalar test_util.h içinde.
 #include <algorithm>
-#include <cstdio>
-#include <cstring>
-#include <string>
-#include <vector>
 
 #include "ndnmesh/apps.h"
-#include "ndnmesh/forwarder.h"
 #include "ndnmesh/link.h"
 #include "ndnmesh/node.h"
-#include "ndnmesh/packet.h"
 #include "ndnmesh/sha256.h"
-
-using namespace ndnmesh;
-
-static int gFailures = 0, gChecks = 0;
-#define CHECK(cond)                                                     \
-  do {                                                                  \
-    ++gChecks;                                                          \
-    if (!(cond)) {                                                      \
-      ++gFailures;                                                      \
-      printf("  BASARISIZ %s:%d  %s\n", __FILE__, __LINE__, #cond);     \
-    }                                                                   \
-  } while (0)
-
-// ---------------------------------------------------------------- sahte platform / bağlantı
-struct FakePlatform : Platform {
-  uint32_t t = 0, r = 12345;
-  uint32_t nowMs() override { return t; }
-  uint32_t random32() override { r = r * 1103515245u + 12345u; return r; }
-};
-
-struct Sent {
-  FaceId dst;
-  std::vector<uint8_t> pkt;
-  uint32_t at;
-};
-
-struct FakeLink : PacketSender {
-  FakePlatform* p;
-  std::vector<Sent> sent;
-  bool sendPacket(FaceId dst, const uint8_t* pkt, size_t len) override {
-    sent.push_back({dst, std::vector<uint8_t>(pkt, pkt + len), p->t});
-    return true;
-  }
-};
-
-struct Recorder : EventSink {
-  std::vector<std::string> events;  // "KIND:info"
-  void onEvent(const Event& ev) override { events.push_back(std::string(ev.kind) + ":" + ev.info); }
-  bool has(const std::string& s) const {
-    for (const auto& e : events) if (e == s) return true;
-    return false;
-  }
-};
+#include "test_util.h"
 
 struct FakeApp : AppFace {
   Forwarder* fw = nullptr;
@@ -68,41 +20,6 @@ struct FakeApp : AppFace {
   }
   void onData(const Data&) override { ++datas; }
 };
-
-static std::vector<uint8_t> makeInterest(const char* uri, uint32_t nonce, int hop = -1) {
-  Interest i;
-  Name::fromUri(uri, i.name);
-  i.hasNonce = true;
-  i.nonce = nonce;
-  i.hasLifetime = true;
-  i.lifetimeMs = 1000;
-  if (hop >= 0) {
-    i.hasHopLimit = true;
-    i.hopLimit = static_cast<uint8_t>(hop);
-  }
-  uint8_t buf[kMaxPacket];
-  size_t n = i.encode(buf, sizeof(buf));
-  return std::vector<uint8_t>(buf, buf + n);
-}
-
-static std::vector<uint8_t> makeData(const char* uri) {
-  Data d;
-  Name::fromUri(uri, d.name);
-  d.setContentText("t=24.0");
-  d.hasFreshness = true;
-  d.freshnessMs = 5000;
-  uint8_t buf[kMaxPacket];
-  size_t n = d.encode(buf, sizeof(buf));
-  return std::vector<uint8_t>(buf, buf + n);
-}
-
-// Kuyruktaki gecikmeli gönderimleri boşalt.
-static void runFor(Forwarder& fw, FakePlatform& p, uint32_t ms) {
-  for (uint32_t i = 0; i < ms; ++i) {
-    ++p.t;
-    fw.tick();
-  }
-}
 
 // ---------------------------------------------------------------- testler
 static void testSha256() {
@@ -181,8 +98,12 @@ static void testDataSignature() {
   Data d;
   CHECK(d.decode(w.data(), w.size()) == Data::DecodeResult::Ok);
   CHECK(d.freshnessMs == 5000 && d.contentLen == 6);
-  w[w.size() - 40] ^= 0x01;  // içerik/imza bölgesinde bir bit değiştir
-  CHECK(d.decode(w.data(), w.size()) != Data::DecodeResult::Ok);
+  std::vector<uint8_t> bad = w;
+  bad[bad.size() - 40] ^= 0x01;  // içerikte bir bit değiştir
+  CHECK(d.decode(bad.data(), bad.size()) != Data::DecodeResult::Ok);
+  bad = w;
+  bad[bad.size() - 35] ^= 0x01;  // SignatureType baytı: tanınmayan imza türü denetimden kaçmamalı
+  CHECK(d.decode(bad.data(), bad.size()) == Data::DecodeResult::BadSignature);
 }
 
 static void testDuplicateAndHopLimit() {  // G4
@@ -465,7 +386,7 @@ static void testReset() {  // "sifirla": iki deney arasında kart açılıştaki
 }
 
 int main() {
-  struct { const char* name; void (*fn)(); } tests[] = {
+  return runTests({
       {"sha256", testSha256},
       {"tlv ve ad", testTlvAndName},
       {"interest kodlama (G2)", testInterestEncoding},
@@ -479,12 +400,5 @@ int main() {
       {"durum satiri", testStatsLine},
       {"uzaktan komut", testRemoteCommand},
       {"sifirla", testReset},
-  };
-  for (auto& t : tests) {
-    int before = gFailures;
-    t.fn();
-    printf("%-32s %s\n", t.name, gFailures == before ? "TAMAM" : "HATA");
-  }
-  printf("%d kontrol, %d hata\n", gChecks, gFailures);
-  return gFailures == 0 ? 0 : 1;
+  });
 }

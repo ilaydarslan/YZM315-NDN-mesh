@@ -46,7 +46,7 @@ struct Data {
 
   // DigestSha256 imzasıyla kodlar; kodlanan bayt sayısı veya 0.
   size_t encode(uint8_t* buf, size_t cap) const;
-  // verifyDigest=true ise DigestSha256 imzasını doğrular.
+  // verifyDigest=true ise DigestSha256 imzasını doğrular; başka türde imza BadSignature sayılır.
   DecodeResult decode(const uint8_t* wire, size_t len, bool verifyDigest = true);
 };
 
