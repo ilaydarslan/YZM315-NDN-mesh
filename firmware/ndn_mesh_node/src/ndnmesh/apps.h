@@ -49,6 +49,7 @@ class Consumer {
   const ConsumerConfig& config() const { return cfg_; }
   void start();
   void stop() { running_ = false; }
+  void reset();  // durur, beklenen yanıtları ve sayaçları unutur (sıra numarası sürer: adlar yinelenmesin)
   bool running() const { return running_; }
   void tick();
   void onData(const Data& data);

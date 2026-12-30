@@ -11,6 +11,10 @@
 //   bayt 2 : gönderen düğüm ('A'..'Z')
 //   bayt 3 : alıcı düğüm ('A'..'Z') ya da '*' (tüm komşular)
 //   bayt 4-: NDN paketi (Interest ya da Data TLV)
+//
+// Yönetim çerçevesi: bayt 1'de sürüm yerine 'K' (komut) ya da 'Y' (yanıt satırı) yazar, arkasından düz
+// metin gelir. Bilgisayara takılı olmayan bir kartı deney sırasında yönetmek içindir. NDN paketi
+// değildir: komşu filtresine takılmaz, ileticiye girmez, ölçüm sayaçlarına ve kayda karışmaz.
 #pragma once
 
 #include <stddef.h>
@@ -25,6 +29,8 @@ constexpr uint8_t kLinkMagic = 'N';
 constexpr uint8_t kLinkVersion = 1;
 constexpr size_t kLinkHeaderLen = 4;
 constexpr size_t kMaxFrame = kLinkHeaderLen + kMaxPacket;
+constexpr uint8_t kLinkCommand = 'K';  // yönetim: komut satırı
+constexpr uint8_t kLinkReply = 'Y';    // yönetim: komutun yazdığı satır
 
 class NeighborFilter {
  public:
@@ -57,6 +63,13 @@ class LinkLayer : public PacketSender {
   // Reject: bozuk başlık ya da komşu olmayan gönderen (reason doldurulur, kaydedilir).
   Verdict acceptFrame(const uint8_t* frame, size_t len, FaceId& from, const uint8_t*& pkt, size_t& pktLen,
                       const char*& reason) const;
+
+  // Yönetim çerçevesi (kind: kLinkCommand / kLinkReply). Düğüm "dugum kapat" ile susturulmuşken de
+  // çalışır; yoksa uzaktaki kart yeniden açılamazdı. Uzun metin kMaxPacket baytta kesilir.
+  bool sendText(uint8_t kind, FaceId dst, const char* text);
+  static bool isText(const uint8_t* frame, size_t len);
+  // Bu düğüme gelen yönetim çerçevesiyse kind, from ve text (sonu '\0') doldurulur.
+  bool acceptText(const uint8_t* frame, size_t len, uint8_t& kind, FaceId& from, char* text, size_t cap) const;
 
  private:
   char self_;

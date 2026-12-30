@@ -1,16 +1,16 @@
 # Adım adım: yükleme, ilk deneme, ölçümler
 
-Bu sayfa için kod bilmek gerekmez. Kartların arasında kablo yoktur; her kart yalnızca USB ile bir
-laptopa takılır ve telefonun Wi-Fi'ı üzerinden konuşur.
+Bu sayfa için kod bilmek gerekmez. Kartların arasında kablo yoktur, telefonun Wi-Fi'ı üzerinden konuşurlar.
+B, C ve D laptopa takılır; A'ya yalnızca elektrik yeter (powerbank, şarj aleti, başka bir laptop).
 
 ![Kurulum şeması](kurulum_semasi.svg)
 
-| Etiket | Kart | Yüklenecek dosya | Görevi | Ölçümde |
+| Etiket | Kart | Yüklenecek dosya | Görevi | Takılacağı yer |
 |---|---|---|---|---|
-| **A** | Pico 2 W | `dist/A_Pico2W.uf2` | Üretici: sıcaklığını verir | 2. laptop |
-| **B** | Pico WH | `dist/B_PicoWH.uf2` | Ara düğüm; arıza deneyinde kapatılan | 1. laptop |
-| **C** | Pico WH | `dist/C_PicoWH.uf2` | Ara düğüm, yedek yol | 2. laptop |
-| **D** | Pico WH | `dist/D_PicoWH.uf2` | Tüketici: A'nın verisini ister | 1. laptop |
+| **A** | Pico 2 W | `dist/A_Pico2W.uf2` | Üretici: sıcaklığını verir | Powerbank ya da başka USB gücü |
+| **B** | Pico WH | `dist/B_PicoWH.uf2` | Ara düğüm | Laptop |
+| **C** | Pico WH | `dist/C_PicoWH.uf2` | Ara düğüm | Laptop |
+| **D** | Pico WH | `dist/D_PicoWH.uf2` | Tüketici: A'nın verisini ister | Laptop |
 
 ## 1. Telefonda Wi-Fi ağını açın
 
@@ -62,48 +62,44 @@ Yanlış dosya sürüklerseniz kart bozulmaz; baştan başlayıp doğrusunu yük
 
 ## 4. Dört kart birlikte
 
-Dört kart da açıkken D'nin takılı olduğu laptopta `D iste A ping 1000 10` yazın. Satırların sonunda
-**2 atlama** yazmalı. Sonra `D iste A temp 1000` ile sıcaklık gelir; `B dugum kapat` yazınca (B'nin ışığı
-söner) birkaç `GELMEDİ` satırından sonra veri C üzerinden gelmeye devam etmelidir. Demoda B'nin kablosunu
-çekmek de aynı işi görür. Hiç `GELMEDİ` çıkmazsa D zaten C yolunu kullanıyordur; `C dugum kapat` deneyin.
+B, C ve D laptopa, A powerbank'e takılı ve ışıkları yanıyorken `python tools/seri_kayit.py` ile başlayıp
+`D iste A ping 1000 10` yazın. Satırların sonunda **2 atlama** yazmalı. Sonra `D iste A temp 1000` ile sıcaklık
+gelir. `B dugum kapat` yazınca (B'nin ışığı söner) birkaç `GELMEDİ` satırından sonra veri C üzerinden gelmeye
+devam etmelidir. Demoda B'nin kablosunu çekmek de aynı işi görür. Hiç `GELMEDİ` çıkmazsa D zaten C yolunu
+kullanıyordur; `C dugum kapat` deneyin.
 
-## 5. Ölçümler (iki laptop)
+Laptopa takılı olmayan karta da komut yazılabilir (`A durum`): komut kablosuz gider.
 
-2. laptopa Python kurun, `python -m pip install pyserial` yazın ve `tools/seri_kayit.py` dosyasını kopyalayın.
-Neden D ve B aynı laptopta? Toparlanma süresi B'nin kapandığı an ile D'ye veri geldiği an arasıdır ve iki
-laptopun saati farklıdır.
+## 5. Ölçümler
 
-**Her deneyden önce:** dört kartın kablosunu çıkarıp yeniden takın (bütün ayarlar sıfırlanır) ve ışıkları
-bekleyin. Kaydı önce 2. laptop başlatır, en son o bitirir:
+Kartlar yukarıdaki gibi takılıyken:
 
 ```
-2. laptop:  python tools/seri_kayit.py --cikti olcumler/rtt_AC.csv
-1. laptop:  python tools/seri_kayit.py --cikti olcumler/rtt_BD.csv
+python tools/deney.py
+python tools/deney.py uzun
 ```
 
-Sonra tablodaki komutları sırayla yazın. `istekler bitti` yazısını görmeden sıradakine geçmeyin.
+İlk komut bütün deneyleri sırayla yapar (yaklaşık 12 dakika), ikincisi 10 dakikalık kesintisiz çalışmadır. Bu
+sırada kartlara dokunmayın, laptopun kapağını kapatmayın, telefonu kartların yakınında tutun ve hotspot'a başka
+cihaz bağlamayın. Tek bir deneyi yinelemek için adını yazın: `python tools/deney.py rtt`.
 
-| Deney (dosya adı) | 2. laptop (A ve C) | 1. laptop (B ve D) |
-|---|---|---|
-| `rtt`: 1 ve 2 atlama | `hepsi cs kapat` | `D dur`<br>`hepsi cs kapat`<br>`B iste A ping 200 100`<br>`D iste A ping 200 100` |
-| `hat`: 3 atlama (A-B-C-D hattı) | `hepsi cs kapat`<br>`A komsu B`<br>`C komsu BD`<br>`hepsi dugum kapat`<br>`hepsi dugum ac` | `D dur`<br>`hepsi cs kapat`<br>`B komsu AC`<br>`D komsu C`<br>`hepsi dugum kapat`<br>`hepsi dugum ac`<br>`D iste A ping 200 100` |
-| `cs_kapali`: önbellek yok | `hepsi cs kapat` | `D dur`<br>`hepsi cs kapat`<br>`D iste A temp 200 100 10` |
-| `cs_ara`: yalnız ara düğümlerde | | `D dur`<br>`D cs kapat`<br>`D iste A temp 200 100 10` |
-| `cs_acik`: hepsinde | | `D dur`<br>`D iste A temp 200 100 10` |
-| `taskin` | `hepsi cs kapat`<br>`hepsi strateji taskin` | `D dur`<br>`hepsi cs kapat`<br>`hepsi strateji taskin`<br>`D iste A temp 200 100` |
-| `ogrenme` | `hepsi cs kapat` | `D dur`<br>`hepsi cs kapat`<br>`D iste A temp 200 100` |
-| `ariza`: toparlanma | aşağıdaki tur | `D iste A temp 250 0 0 1000`, sonra aşağıdaki tur |
-| `uzun`: 10 dakika | | `D iste A temp 1000 600` |
+| Deney | Ne ölçülüyor? |
+|---|---|
+| `rtt` | 1 atlama (B, A'dan ister) ve 2 atlama (D, A'dan ister) gidiş-dönüş süresi |
+| `hat` | 3 atlama: komşu listeleri değiştirilip kartlar A-B-C-D diye dizilir |
+| `cs_kapali`, `cs_ara`, `cs_acik` | Aynı 10 ad yinelenir: önbellek hiçbir kartta yok / yalnız ara düğümlerde / hepsinde |
+| `taskin`, `ogrenme` | Aynı istekler iki stratejiyle; ağdaki toplam iletim sayısı karşılaştırılır |
+| `ariza` | D'nin kullandığı ara düğüm 10 kez kapatılır, verinin öbür yoldan gelme süresi ölçülür |
+| `ariza_500`, `ariza_2000` | Aynı arıza, Interest'in ömrü 0,5 sn ve 2 sn iken |
+| `uzun` | 10 dakika boyunca saniyede bir istek |
 
-**`ariza` deneyinde bir tur** (beş kez yineleyin):
+Her deneyden önce kartlar `sifirla` komutuyla açılıştaki hâline döner, kabloları çıkarıp takmak gerekmez.
+Kayıtlar `olcumler/<deney>.csv` olur; aynı deney yinelenirse eskisi silinmez, `rtt_2.csv` diye numara eklenir.
+`DENEY DURDU: A kartı ... yanıt vermiyor` yazarsa A'nın ışığına ve hotspot'a bakın, komutu yeniden çalıştırın.
 
-1. 2. laptop: `C dugum kapat`, üç saniye bekleyin, `C dugum ac`. Böylece D'nin yolu B olur.
-2. 1. laptop: `B dugum kapat`. Birkaç `GELMEDİ` satırından sonra veri yeniden akmalı.
-3. Beş saniye sonra 1. laptop: `B dugum ac`.
-
-Bütün CSV dosyalarını 1. laptopun `olcumler` klasöründe toplayın. Analiz:
+Analiz ve grafikler:
 
 ```
-python tools/analiz.py olcumler/rtt_BD.csv+olcumler/rtt_AC.csv --grafik grafikler/rtt
-python tools/analiz.py --karsilastir olcumler/taskin_BD.csv+olcumler/taskin_AC.csv olcumler/ogrenme_BD.csv+olcumler/ogrenme_AC.csv
+python tools/analiz.py olcumler/rtt.csv --grafik grafikler/rtt
+python tools/analiz.py --karsilastir olcumler/taskin.csv olcumler/ogrenme.csv
 ```

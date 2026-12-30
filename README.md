@@ -12,8 +12,9 @@ graph LR
 
 **Kartları yükleyip denemek ve ölçüm yapmak için: [docs/ADIM_ADIM.md](docs/ADIM_ADIM.md)**
 
-> **Durum (29 Aralık 2026):** Çekirdek kod bilgisayarda sınandı (10 test grubunda 52 kontrol, 6 simülatör
-> senaryosu). Program her iki kart tipi için derlendi. **Kartların üzerinde henüz çalıştırılmadı.**
+> **Durum (30 Aralık 2026):** Dört kart, telefonun erişim noktası üzerinden birlikte çalışıyor: iki ve üç
+> atlamalı veri alışverişi ile ara düğüm arızasından sonra toparlanma gerçek kartlarda görüldü. İlk ölçümler
+> `olcumler/` klasöründe. **10 dakikalık kesintisiz çalışma ve iki ek arıza deneyi henüz yapılmadı.**
 
 ## Kart düzeni
 
@@ -49,9 +50,11 @@ sim/sim_main.cpp               Çekirdeği bilgisayarda 4 ya da 5 düğümle ça
 tests/test_main.cpp            Birim testleri
 tools/derle.py                 Her kart için ayrı .uf2 dosyası üretir
 tools/seri_kayit.py            Takılı kartları bulur, kayıtlarını tek CSV'de toplar, komut gönderir
+tools/deney.py                 Bölüm 7'deki deneyleri tek bilgisayardan sırayla yapar
 tools/analiz.py                Bölüm 7 ölçümlerini ve grafikleri çıkarır
 docs/ADIM_ADIM.md              Yükleme, ilk deneme ve ölçüm adımları
 docs/ornek_sim_sonuclari/      Beş düğümlü simülasyonun kayıtları ve grafikleri
+olcumler/                      Kartlardan alınan ham ölçüm kayıtları (CSV)
 ```
 
 ## Gereksinimler nerede karşılanıyor?
@@ -77,7 +80,7 @@ C++17 destekleyen bir g++ yeter:
 
 ```bash
 g++ -std=c++17 -O2 -Ifirmware/ndn_mesh_node/src tests/test_main.cpp firmware/ndn_mesh_node/src/ndnmesh/*.cpp -o testler
-./testler                                       # 52 kontrol, 0 hata beklenir
+./testler                                       # 69 kontrol, 0 hata beklenir
 g++ -std=c++17 -O2 -Ifirmware/ndn_mesh_node/src sim/sim_main.cpp firmware/ndn_mesh_node/src/ndnmesh/*.cpp -o ndn_sim
 ./ndn_sim ariza --dugum-sayisi 4                # sim_ariza.csv üretir
 python tools/analiz.py sim_ariza.csv --grafik grafikler
@@ -113,7 +116,15 @@ Raspberry Pi Pico W ya da Pico 2W seçilir, `dugum_ayarlari.h` içindeki `DUGUM`
 
 ## 3. Yükleme ve ölçüm
 
-Adımlar, komut tablosu ve sorun giderme: [docs/ADIM_ADIM.md](docs/ADIM_ADIM.md). Analizin verdikleri:
+Adımlar ve sorun giderme: [docs/ADIM_ADIM.md](docs/ADIM_ADIM.md). B, C ve D bilgisayara takılıyken bütün
+deneyler tek komutla yapılır; A başka bir USB güç kaynağında durabilir, kablosuz yönetilir:
+
+```powershell
+python tools/deney.py                                          # olcumler/rtt.csv, olcumler/hat.csv ...
+python tools/analiz.py olcumler/rtt.csv --grafik grafikler/rtt
+```
+
+Analizin verdikleri:
 
 | Ölçüm (ödev Bölüm 7) | `analiz.py` çıktısı |
 |---|---|
@@ -123,9 +134,9 @@ Adımlar, komut tablosu ve sorun giderme: [docs/ADIM_ADIM.md](docs/ADIM_ADIM.md)
 | Toparlanma süresi | "Toparlanma" satırları, `rtt_zaman.png` |
 | Boş yığın ve tablo doluluğu | "Bellek" satırları |
 
-İki laptopun kaydı `+` ile birleştirilir: `rtt_BD.csv+rtt_AC.csv`. İletim sayıları toplanır; zaman farkı
-gerektiren toparlanma süresi yalnızca aynı laptopta kaydedilen düğümler arasında hesaplanır, çünkü iki
-laptopun saatleri farklıdır.
+Bilgisayara takılı olmayan düğümün iletim sayısı, deneyin başında ve sonunda okunan sayaçlarının farkıdır.
+Kartlar iki bilgisayara dağıtılırsa kayıtlar `+` ile birleştirilir (`bir.csv+iki.csv`); toparlanma süresi
+yalnızca aynı bilgisayarda kaydedilen düğümler arasında hesaplanır, çünkü iki bilgisayarın saatleri farklıdır.
 
 ## Seri port komutları
 
@@ -134,6 +145,8 @@ yardim | durum | fib | cs ac|kapat | strateji taskin|ogrenme | dugum kapat|ac
 komsu <BC>      çalışırken komşu listesini değiştirir (topoloji kod değiştirmeden düzenlenir)
 iste <üretici> <temp|ping> <periyot_ms> [adet] [tekrar_penceresi] [InterestLifetime_ms]
 dur             tüketiciyi durdurur
+sifirla         ayarları, tabloları ve sayaçları açılıştaki hâline döndürür (iki deney arasında)
+uzak <düğüm> <komut>   bilgisayara takılı olmayan karta kablosuz komut; yanıtı bu seri porta yazılır
 ```
 
 `ping` adları hep yenidir (saf RTT). `temp` ile tekrar penceresi verilirse aynı adlar yeniden istenir (önbellek
@@ -165,12 +178,16 @@ classDiagram
   class EventSink { <<interface>> +onEvent() }
   class PacketSender { <<interface>> +sendPacket() }
   class FrameSender { <<interface>> +sendRaw() }
+  class LineWriter { <<interface>> +writeLine() }
   class AppFace { <<interface>> +onInterest() +onData() }
   Node *-- LinkLayer
   Node *-- Forwarder
   Node *-- Producer
   Node *-- Consumer
   Node *-- CsvLog
+  Node *-- RemoteEcho
+  RemoteEcho ..|> LineWriter
+  RemoteEcho --> LineWriter
   Node ..|> AppFace
   LinkLayer *-- NeighborFilter
   LinkLayer ..|> PacketSender
@@ -194,22 +211,47 @@ Kullanılan desenler:
 - **Facade:** `Node`, alt sistemleri tek arayüzde toplar; `.ino` ve simülatör yalnızca onu kullanır.
 - **Adapter:** `UdpFrameSender` (Arduino `WiFiUDP` sınıfını `FrameSender` yapar), simülatörde `SimRadio`.
 - **Observer:** iletici olay yayar (`EventSink`), `CsvLog` dinler. Kayıt biçimi ileticiye dokunmadan değişir.
+- **Decorator:** `RemoteEcho`, seri port yazıcısını sarar; uzaktan gelen bir komut çalışırken her satırı komutu
+  gönderen düğüme de yollar. Ne seri port ne de komut kodu bunu bilir.
 - **Bağımlılığı tersine çevirme (SOLID-D):** çekirdek yalnızca `Platform`, `PacketSender`, `AppFace` gibi arayüzleri
   bilir. Bu sayede aynı kod iki kart tipinde ve bilgisayarda çalışır.
 
 **Bağlantı başlığı.** Wi-Fi'da herkes herkesi duyduğundan, alıcının "bu paketi hangi komşu gönderdi?" sorusunu IP
 adresine bakmadan yanıtlayabilmesi için her UDP yükünün başına 4 bayt eklenir:
 `'N' | sürüm | gönderen | alıcı ('*' = tüm komşular)`. NDN paketi bunun arkasında olduğu gibi durur. Böylece
-DHCP'nin verdiği adresler önemsizleşir ve öğrenme stratejisi paketi tek bir komşuya yöneltebilir.
+DHCP'nin verdiği adresler önemsizleşir ve öğrenme stratejisi paketi tek bir komşuya yöneltebilir. Sürüm yerine
+`K` ya da `Y` yazan çerçeve NDN paketi değil, deney yönetimidir (`uzak` komutu ve yanıtı): komşu filtresine ve
+sayaçlara karışmaz.
 
-**Wi-Fi katmanındaki kararlar.** Kütüphanenin kaynağı incelenerek üç nokta ayrıca ele alındı:
+**Wi-Fi katmanındaki kararlar.** İlk üçü kütüphanenin kaynağı incelenerek, sonuncusu kartlarda ölçülerek bulundu:
 - Kütüphane ağı ~15 saniye arayıp vazgeçer; hotspot sonradan açılabileceği için bağlanana kadar yeniden denenir.
 - `WiFi.status()` yalnızca IP adresine bakar ve erişim noktasının kapandığını görmez; bağlantı Wi-Fi çipine sorulur.
 - Çip, bildirilmeyen çok noktaya yayın adreslerini süzebilir; NDN grubunun MAC adresi süzgece elle eklenir.
+- Çip ağa her girişte en yüksek hızdan (65-72 Mbps) başlar ve paketlerin çoğu telefona ulaşmaz. Uygun hıza inene
+  kadar 102 paketin 36'sı kayboldu, 243 kez yeniden gönderdi. Hız 11 Mbps'e sabitlenince kayıp 0, yeniden
+  gönderme 3 oldu (değerler çipin kendi sayaçlarından).
 
 **Bellek.** Tablolar (`config.h`): PIT 24, FIB 12, CS 12, Dead Nonce List 64 kayıt; gönderim kuyruğu 8, paket en çok
-320 bayt. Düğümün tamamı (`gNode`) iki kartta da 16.696 bayttır: PIT 3.456, FIB 1.008, CS 4.900, DNL 1.028. Wi-Fi ve
-USB yığınlarıyla birlikte statik RAM Pico WH'de 89 KB (%34), Pico 2 W'de 90 KB (%17).
+320 bayt. Düğümün tamamı (`gNode`) iki kartta da 16.708 bayttır: PIT 3.456, FIB 1.008, CS 4.900, DNL 1.028. Wi-Fi ve
+USB yığınlarıyla birlikte statik RAM Pico WH'de 89 KB (%34), Pico 2 W'de 90 KB (%17). Çalışırken boş yığın Pico
+WH'de 172.496, Pico 2 W'de 433.760 bayttır ve ölçümler boyunca değişmedi.
+
+## Kart sonuçları (ön ölçüm, 30 Aralık 2026)
+
+Dört kart, telefon erişim noktası, sinyal -38 ile -57 dBm arası. Her deneyde 200 Interest, 200 ms arayla.
+
+| Ölçüm | Sonuç |
+|---|---|
+| RTT ortalama / ortanca / %95, 1 atlama (B) | 18,7 / 18 / 24 ms |
+| RTT ortalama / ortanca / %95, 2 atlama (D) | 60,5 / 59 / 84 ms |
+| RTT ortalama / ortanca / %95, 3 atlama (D, A-B-C-D hattı) | 111,8 / 108 / 158,5 ms |
+| Karşılanma, 1 / 2 / 3 atlama | %94,5 / %93 / %91,5 |
+| Toplam iletim, taşkın / öğrenme | 980 / 786 |
+| Toplam iletim, 10 ad yinelenirken CS kapalı / yalnız ara düğümler / hepsi | 775 / 398 / 47 |
+| Aynı deneyde ortalama RTT | 63,8 / 20,2 / 3,7 ms |
+| Ara düğüm kapanınca toparlanma (InterestLifetime 1 s, 10 arıza) | ortanca 1,25 s, en uzun 1,49 s |
+
+Ham kayıtlar `olcumler/` içinde.
 
 ## Simülasyon sonuçları (donanım değil!)
 
@@ -229,9 +271,9 @@ Taşkın kesintisiz sürer çünkü C yolu zaten kullanılmaktadır; karşılı�
 
 ## Bilinen sınırlar
 
-- Program kartlarda henüz çalıştırılmadı.
-- Çok noktaya yayın Wi-Fi'da onaylanmaz ve yeniden gönderilmez. Kaybolan paketi tüketici yeniden istemez; bu
-  yüzden karşılanma oranı gerçek ağda %100'ün altında kalabilir.
+- Erişim noktasının dağıttığı çok noktaya yayın onaylanmaz ve yeniden gönderilmez. Kaybolan paketi tüketici
+  yeniden istemez; bu yüzden gerçek ağda karşılanma oranı %100'ün altında kalır.
+- `uzak` komutu şifresizdir: aynı Wi-Fi ağındaki biri kartlara komut gönderebilir. Yalnızca deney içindir.
 - Kütüphanenin UDP alım kuyruğu yaklaşık dört paket tutar; ani yığılmada fazlası düşer.
 - Yayın bastırma (komşu aynı Interest'i yaymışsa kendi yayınını iptal etme) yok; eklenirse taşkın maliyeti düşer.
 - Gecikmeli gönderim kuyruğundaki bir Interest, beklerken Data gelse bile gönderilir (nadir, zararsız).

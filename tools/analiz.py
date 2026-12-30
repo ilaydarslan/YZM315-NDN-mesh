@@ -144,6 +144,20 @@ def recoveries(rows):
     return out
 
 
+def remote_counts(rows):
+    """Bilgisayara takılı olmayan düğümün paket kaydı yoktur, yalnızca "durum" yanıtları vardır.
+
+    Deneyin başındaki ve sonundaki yanıtın sayaç farkı, o düğümün deney boyunca yaptığı iletimi verir.
+    """
+    logged = {r["node"] for r in rows if r["ev"] in ("TX", "RX", "DROP")}
+    replies = collections.defaultdict(list)
+    for r in rows:
+        if r["ev"] == "STATS" and r["node"] not in logged:
+            replies[r["node"]].append({k: int(v) for k, v in re.findall(r"(txI|txD|cs_hit)=(\d+)", r["info"])})
+    return {n: {k: max(0, v[-1].get(k, 0) - v[0].get(k, 0)) for k in ("txI", "txD", "cs_hit")}
+            for n, v in replies.items()}
+
+
 def summarize(rows):
     s = {}
     # Yalnızca kayıttaki tüketicilerin istediği adların iletimleri sayılır; öbür laptopun kaydı daha
@@ -151,12 +165,15 @@ def summarize(rows):
     asked = {(r["node"], r["name"]) for r in rows if r["ev"] == "APP_TX"}
     names = {name for _, name in asked}
     tx = [r for r in rows if r["ev"] == "TX" and (not names or r["name"] in names)]
+    remote = remote_counts(rows)
+    per_node = collections.Counter(r["node"] for r in tx)
+    per_node.update({n: c["txI"] + c["txD"] for n, c in remote.items()})
     s["istek"] = sum(1 for r in rows if r["ev"] == "APP_TX")
-    s["iletim_toplam"] = len(tx)
-    s["iletim_interest"] = sum(1 for r in tx if r["pkt"] == "I")
-    s["iletim_data"] = sum(1 for r in tx if r["pkt"] == "D")
-    s["iletim_dugum"] = dict(sorted(collections.Counter(r["node"] for r in tx).items()))
-    s["cs_isabet"] = sum(1 for r in rows if r["ev"] == "CS_HIT")
+    s["iletim_interest"] = sum(1 for r in tx if r["pkt"] == "I") + sum(c["txI"] for c in remote.values())
+    s["iletim_data"] = sum(1 for r in tx if r["pkt"] == "D") + sum(c["txD"] for c in remote.values())
+    s["iletim_toplam"] = s["iletim_interest"] + s["iletim_data"]
+    s["iletim_dugum"] = dict(sorted(per_node.items()))
+    s["cs_isabet"] = sum(1 for r in rows if r["ev"] == "CS_HIT") + sum(c["cs_hit"] for c in remote.values())
     s["dusurme"] = dict(collections.Counter(r["info"] for r in rows if r["ev"] == "DROP").most_common())
     cons = collections.defaultdict(lambda: [0, 0, 0])
     for r in rows:
@@ -179,6 +196,9 @@ def summarize(rows):
         board = re.search(r"kart=([^;]+)", r["info"])
         if board:
             m["kart"] = board.group(1)
+        signal = re.search(r"rssi=(-\d+)", r["info"])  # simülatörde 0 yazar, atlanır
+        if signal:
+            m["sinyal_dbm_en_zayif"] = min(m.get("sinyal_dbm_en_zayif", 0), int(signal.group(1)))
     s["bellek"] = mem
     s["toparlanma"] = recoveries(rows)
     return s

@@ -42,9 +42,14 @@ void Producer::onInterest(const Interest& interest) {
 
 // ---------------------------------------------------------------- Consumer
 
-void Consumer::start() {
+void Consumer::reset() {
   for (auto& p : pending_) p.used = false;
   sent_ = received_ = timeouts_ = 0;
+  running_ = false;
+}
+
+void Consumer::start() {
+  reset();
   nextSend_ = platform_->nowMs();
   running_ = true;
 }

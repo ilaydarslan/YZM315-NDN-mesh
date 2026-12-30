@@ -33,6 +33,33 @@ bool LinkLayer::sendPacket(FaceId dst, const uint8_t* pkt, size_t len) {
   return raw_.sendRaw(frameBuf_, kLinkHeaderLen + len);
 }
 
+bool LinkLayer::sendText(uint8_t kind, FaceId dst, const char* text) {
+  size_t len = strlen(text);
+  if (len > kMaxPacket) len = kMaxPacket;
+  frameBuf_[0] = kLinkMagic;
+  frameBuf_[1] = kind;
+  frameBuf_[2] = static_cast<uint8_t>(self_);
+  frameBuf_[3] = dst;
+  memcpy(frameBuf_ + kLinkHeaderLen, text, len);
+  return raw_.sendRaw(frameBuf_, kLinkHeaderLen + len);
+}
+
+bool LinkLayer::isText(const uint8_t* frame, size_t len) {
+  return len > kLinkHeaderLen && frame[0] == kLinkMagic && (frame[1] == kLinkCommand || frame[1] == kLinkReply);
+}
+
+bool LinkLayer::acceptText(const uint8_t* frame, size_t len, uint8_t& kind, FaceId& from, char* text,
+                           size_t cap) const {
+  if (!isText(frame, len) || frame[3] != static_cast<uint8_t>(self_) || !isNeighborFace(frame[2])) return false;
+  size_t n = len - kLinkHeaderLen;
+  if (n > cap - 1) n = cap - 1;
+  memcpy(text, frame + kLinkHeaderLen, n);
+  text[n] = '\0';
+  kind = frame[1];
+  from = frame[2];
+  return true;
+}
+
 LinkLayer::Verdict LinkLayer::acceptFrame(const uint8_t* frame, size_t len, FaceId& from, const uint8_t*& pkt,
                                           size_t& pktLen, const char*& reason) const {
   reason = "";

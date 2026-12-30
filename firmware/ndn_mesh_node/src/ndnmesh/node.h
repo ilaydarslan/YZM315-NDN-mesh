@@ -15,6 +15,23 @@
 
 namespace ndnmesh {
 
+// Decorator deseni: her satırı asıl yazıcıya (seri port) verir; uzaktan gelen bir komut çalışırken
+// aynı satırı komutu gönderen düğüme de yollar.
+class RemoteEcho : public LineWriter {
+ public:
+  RemoteEcho(LineWriter& out, LinkLayer& link) : out_(out), link_(link) {}
+  void setPeer(FaceId peer) { peer_ = peer; }  // kFaceNone: yalnızca seri port
+  void writeLine(const char* line) override {
+    out_.writeLine(line);
+    if (peer_ != kFaceNone) link_.sendText(kLinkReply, peer_, line);
+  }
+
+ private:
+  LineWriter& out_;
+  LinkLayer& link_;
+  FaceId peer_ = kFaceNone;
+};
+
 struct NodeConfig {
   char id = 'A';
   char neighbors[kMaxNeighbors + 1] = "";
@@ -37,6 +54,7 @@ class Node : public AppFace {
 
   void setDown(bool down);  // arıza benzetimi: gönderme/almayı keser
   bool isDown() const { return link_.isDown(); }
+  void reset();  // bütün ayarları, tabloları ve sayaçları açılıştaki hâline döndürür
   void printStats();
 
   Forwarder& forwarder() { return fw_; }
@@ -49,11 +67,12 @@ class Node : public AppFace {
 
  private:
   void say(const char* text) { log_.comment(text); }
+  void onText(const uint8_t* frame, size_t len);  // uzaktan komut ya da onun yanıtı
 
   Platform& platform_;
-  LineWriter& out_;
   SensorReader* sensor_;
   LinkLayer link_;
+  RemoteEcho out_;
   CsvLog log_;
   Forwarder fw_;
   FloodingStrategy flooding_;

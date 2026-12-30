@@ -45,6 +45,7 @@ class PicoPlatform : public Platform {
   uint32_t random32() override { return rp2040.hwrand32(); }
   int32_t freeHeap() override { return rp2040.getFreeHeap(); }
   const char* boardName() override { return kKartAdi; }
+  int32_t rssiDbm() override { return WiFi.RSSI(); }
 };
 
 class UdpFrameSender : public FrameSender {  // Adapter: Arduino UDP -> FrameSender
@@ -115,6 +116,14 @@ static bool wifiUp() {
   return cyw43_wifi_link_status(&cyw43_state, CYW43_ITF_STA) == CYW43_LINK_JOIN && WiFi.status() == WL_CONNECTED;
 }
 
+// Çip gönderim hızını kendisi seçer ve ağa her girişte en yüksekten (65-72 Mbps) başlar. Ölçtük: bu hızda
+// paketlerin çoğu telefona ulaşmıyor ve çip uygun hıza inene kadar ilk 102 paketin 36'sı kayboldu (çipin
+// kendi sayacı). 11 Mbps'e sabitleyince hiç kaybolmadı. Paketlerimiz küçük, düşük hız gecikmeyi artırmaz.
+static bool fixTxRate() {
+  uint8_t var[] = {'2', 'g', '_', 'r', 'a', 't', 'e', 0, 22, 0, 0, 0};  // 22 x 500 kbps = 11 Mbps
+  return cyw43_ioctl(&cyw43_state, CYW43_IOCTL_SET_VAR, sizeof(var), var, CYW43_ITF_STA) == 0;
+}
+
 static void connectWifi() {
   setLed(false);
   udp.stop();
@@ -131,6 +140,7 @@ static void connectWifi() {
     Serial.printf("# %c baglanamadi: hotspot acik mi, 2.4 GHz mi, ad ve sifre ayni mi?\n", DUGUM);
   }
   WiFi.noLowPowerMode();  // güç tasarrufu çok noktaya yayın paketlerini geciktirebilir
+  if (!fixTxRate()) Serial.printf("# %c HATA: Wi-Fi hizi sabitlenemedi\n", DUGUM);
 
   IPAddress ip = WiFi.localIP();
   IPAddress mask = WiFi.subnetMask();

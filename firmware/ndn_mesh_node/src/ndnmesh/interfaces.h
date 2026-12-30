@@ -24,6 +24,7 @@ class Platform {
   virtual uint32_t random32() = 0;
   virtual int32_t freeHeap() { return -1; }  // bilinmiyorsa -1
   virtual const char* boardName() { return "PC"; }  // "PicoWH", "Pico2W" ...
+  virtual int32_t rssiDbm() { return 0; }           // Wi-Fi sinyal gücü (ör. -55 iyi, -80 zayıf); bilinmiyorsa 0
   uint32_t randomBetween(uint32_t lo, uint32_t hi) { return lo + (hi > lo ? random32() % (hi - lo + 1) : 0); }
 };
 

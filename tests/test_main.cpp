@@ -1,5 +1,6 @@
 // test_main.cpp - Çekirdek kod için birim testleri (G2-G6 ve öğrenme davranışı).
 // Derleme: cmake --build build && ./build/ndn_testler
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -8,6 +9,7 @@
 #include "ndnmesh/apps.h"
 #include "ndnmesh/forwarder.h"
 #include "ndnmesh/link.h"
+#include "ndnmesh/node.h"
 #include "ndnmesh/packet.h"
 #include "ndnmesh/sha256.h"
 
@@ -365,6 +367,103 @@ static void testNeighborFilter() {
   CHECK(d.acceptFrame(raw.last.data(), raw.last.size(), from, pkt, len, reason) == LinkLayer::Verdict::Ignore);
 }
 
+struct SignalPlatform : FakePlatform {
+  const char* boardName() override { return "PicoWH"; }
+  int32_t rssiDbm() override { return -57; }
+};
+
+struct CaptureLines : LineWriter {
+  std::vector<std::string> lines;
+  void writeLine(const char* line) override { lines.push_back(line); }
+};
+
+static void testStatsLine() {  // "durum": 9 alanlı tek CSV satırı (analiz.py bunu okur)
+  SignalPlatform p;
+  CaptureRaw raw;
+  CaptureLines out;
+  Node node(p, raw, out, nullptr);
+  NodeConfig cfg;
+  cfg.id = 'B';
+  strcpy(cfg.neighbors, "AD");
+  node.begin(cfg);
+  out.lines.clear();
+  CHECK(node.command("durum"));
+  const std::string s = out.lines.empty() ? "" : out.lines[0];
+  CHECK(s.find(",B,STATS,") != std::string::npos);
+  CHECK(std::count(s.begin(), s.end(), ',') == 8);
+  CHECK(s.find("kart=PicoWH;pit=0/24;fib=0/12;cs=0/12;") != std::string::npos);
+  CHECK(s.size() > 9 && s.compare(s.size() - 9, 9, ";rssi=-57") == 0);  // satır sonu kesilmemiş
+}
+
+struct Air : FrameSender {  // gönderilen çerçeveleri sırayla saklar
+  std::vector<std::vector<uint8_t>> frames;
+  bool sendRaw(const uint8_t* f, size_t n) override {
+    frames.emplace_back(f, f + n);
+    return true;
+  }
+};
+
+static void testRemoteCommand() {  // "uzak A komsu B": bilgisayara takılı olmayan A'yı D üzerinden yönetme
+  FakePlatform p;
+  Air air;
+  CaptureLines outA, outC, outD;
+  Node a(p, air, outA, nullptr), c(p, air, outC, nullptr), d(p, air, outD, nullptr);
+  NodeConfig cfg;
+  cfg.id = 'A'; strcpy(cfg.neighbors, "BC"); a.begin(cfg);
+  cfg.id = 'C'; strcpy(cfg.neighbors, "AD"); c.begin(cfg);
+  cfg.id = 'D'; strcpy(cfg.neighbors, "BC"); d.begin(cfg);
+  auto deliver = [&] {  // herkes herkesi duyar; A ile D komşu değildir ama yönetim çerçevesi geçer
+    while (!air.frames.empty()) {
+      auto f = air.frames.front();
+      air.frames.erase(air.frames.begin());
+      for (Node* n : {&a, &c, &d}) {
+        if (static_cast<uint8_t>(n->config().id) != f[2]) n->onFrame(f.data(), f.size());
+      }
+    }
+  };
+  outA.lines.clear(); outC.lines.clear(); outD.lines.clear();
+  CHECK(d.command("uzak A komsu B"));
+  deliver();
+  CHECK(outA.lines.size() == 1 && outA.lines[0] == "# A komsular=B");
+  CHECK(outD.lines.size() == 1 && outD.lines[0] == "# A komsular=B");  // yanıt D'nin seri portunda
+  CHECK(outC.lines.empty());                                          // C'yi ilgilendirmez, kayda da yazmaz
+  d.command("uzak A dugum kapat");
+  deliver();
+  CHECK(a.isDown());
+  d.command("uzak A dugum ac");  // susturulmuş kart yönetim komutunu yine duyar
+  deliver();
+  CHECK(!a.isDown());
+  CHECK(a.forwarder().stats().rxInterest == 0 && a.forwarder().stats().drops == 0);  // sayaçlara karışmaz
+}
+
+static void testReset() {  // "sifirla": iki deney arasında kart açılıştaki hâline döner
+  FakePlatform p;
+  Air air;
+  CaptureLines out;
+  Node b(p, air, out, nullptr);
+  NodeConfig cfg;
+  cfg.id = 'B';
+  strcpy(cfg.neighbors, "AD");
+  b.begin(cfg);
+  b.command("komsu AC");
+  b.command("cs kapat");
+  b.command("strateji taskin");
+  b.command("iste A ping 100 5");
+  b.command("dugum kapat");
+  b.command("dugum ac");
+  for (int i = 0; i < 250; ++i) { ++p.t; b.tick(); }
+  CHECK(b.consumer().sent() == 3 && b.forwarder().stats().txInterest == 3);
+  out.lines.clear();
+  CHECK(b.command("sifirla"));
+  bool banner = false;
+  for (const auto& l : out.lines) banner = banner || l == "# B dugum=B kart=PC komsular=AD strateji=ogrenme cs=acik uretici=hayir";
+  CHECK(banner);
+  CHECK(b.forwarder().stats().txInterest == 0 && b.forwarder().pit().used() == 0 && !b.consumer().running());
+  const size_t before = air.frames.size();
+  for (int i = 0; i < 3000; ++i) { ++p.t; b.tick(); }
+  CHECK(air.frames.size() == before);  // eski deneyden kalan gönderim yok
+}
+
 int main() {
   struct { const char* name; void (*fn)(); } tests[] = {
       {"sha256", testSha256},
@@ -377,6 +476,9 @@ int main() {
       {"yerel uretici", testLocalProducer},
       {"tuketici bitisi", testConsumerDone},
       {"komsu filtresi", testNeighborFilter},
+      {"durum satiri", testStatsLine},
+      {"uzaktan komut", testRemoteCommand},
+      {"sifirla", testReset},
   };
   for (auto& t : tests) {
     int before = gFailures;

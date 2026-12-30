@@ -43,6 +43,7 @@ class Forwarder {
   void putData(const Data& data);            // yerel üreticiden
   void tick();                               // zamanlayıcılar: PIT süreleri, gecikmeli gönderimler
   void resetState();                         // yeniden başlatma: PIT, CS, kuyruk ve öğrenilmiş yollar silinir
+  void resetStats() { stats_ = ForwarderStats(); }
 
   // Stratejilerin kullandığı yardımcılar
   void sendInterest(PitEntry& entry, const Interest& interest, FaceId dst, FaceId inFace);

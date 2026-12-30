@@ -9,10 +9,10 @@ namespace ndnmesh {
 
 Node::Node(Platform& platform, FrameSender& raw, LineWriter& out, SensorReader* sensor)
     : platform_(platform),
-      out_(out),
       sensor_(sensor),
       link_('?', raw),
-      log_(platform, out),
+      out_(out, link_),
+      log_(platform, out_),
       fw_(platform, link_) {}
 
 void Node::begin(const NodeConfig& cfg) {
@@ -46,7 +46,35 @@ void Node::begin(const NodeConfig& cfg) {
   nextStats_ = platform_.nowMs() + cfg.statsPeriodMs;
 }
 
+void Node::reset() {
+  link_.setDown(false);
+  consumer_.reset();
+  fw_.resetState();
+  fw_.resetStats();
+  linkRejects_ = linkIgnored_ = 0;
+  const NodeConfig boot = cfg_;
+  begin(boot);
+}
+
+void Node::onText(const uint8_t* frame, size_t len) {
+  char text[kMaxPacket + 1];
+  uint8_t kind = 0;
+  FaceId from = kFaceNone;
+  if (!link_.acceptText(frame, len, kind, from, text, sizeof(text))) return;  // başka düğüme
+  if (kind == kLinkReply) {
+    out_.writeLine(text);  // uzaktaki kartın satırı, kendi harfiyle: "# A komsular=B"
+    return;
+  }
+  out_.setPeer(from);
+  command(text);
+  out_.setPeer(kFaceNone);
+}
+
 void Node::onFrame(const uint8_t* frame, size_t len) {
+  if (LinkLayer::isText(frame, len)) {
+    onText(frame, len);
+    return;
+  }
   FaceId from = kFaceNone;
   const uint8_t* pkt = nullptr;
   size_t pktLen = 0;
@@ -119,7 +147,7 @@ void Node::printStats() {
   char info[200];
   snprintf(info, sizeof(info),
            "kart=%s;pit=%u/%u;fib=%u/%u;cs=%u/%u;rxI=%lu;rxD=%lu;txI=%lu;txD=%lu;drop=%lu;cs_hit=%lu;"
-           "komsu_red=%lu;strateji=%s;cs=%s",
+           "komsu_red=%lu;strateji=%s;cs=%s;rssi=%ld",
            platform_.boardName(),
            static_cast<unsigned>(fw_.pit().used()), static_cast<unsigned>(fw_.pit().capacity()),
            static_cast<unsigned>(fw_.fib().used()), static_cast<unsigned>(fw_.fib().capacity()),
@@ -127,7 +155,8 @@ void Node::printStats() {
            static_cast<unsigned long>(s.rxInterest), static_cast<unsigned long>(s.rxData),
            static_cast<unsigned long>(s.txInterest), static_cast<unsigned long>(s.txData),
            static_cast<unsigned long>(s.drops), static_cast<unsigned long>(s.csHits),
-           static_cast<unsigned long>(linkRejects_), fw_.strategy()->name(), fw_.csEnabled() ? "acik" : "kapali");
+           static_cast<unsigned long>(linkRejects_), fw_.strategy()->name(), fw_.csEnabled() ? "acik" : "kapali",
+           static_cast<long>(platform_.rssiDbm()));
   fw_.emit("STATS", '-', nullptr, 0, kFaceNone, platform_.freeHeap(), info);
 }
 
@@ -146,6 +175,7 @@ bool Node::command(const char* line) {
   if (strcmp(argv[0], "yardim") == 0) {
     say("komutlar: durum | fib | cs ac|kapat | strateji taskin|ogrenme | dugum kapat|ac");
     say("          komsu <BC> | iste <hedef> <temp|ping> <periyot_ms> [adet] [pencere] [omur_ms] | dur");
+    say("          sifirla | uzak <dugum> <komut> (bilgisayara takili olmayan karta kablosuz komut)");
     return true;
   }
   if (strcmp(argv[0], "durum") == 0) {
@@ -214,6 +244,15 @@ bool Node::command(const char* line) {
              c.service, static_cast<unsigned long>(c.periodMs), static_cast<unsigned long>(c.count),
              static_cast<unsigned long>(c.repeatWindow), static_cast<unsigned long>(c.lifetimeMs));
     say(msg);
+    return true;
+  }
+  if (strcmp(argv[0], "sifirla") == 0) {
+    reset();
+    return true;
+  }
+  if (strcmp(argv[0], "uzak") == 0 && argc >= 3 && isNeighborFace(static_cast<FaceId>(argv[1][0]))) {
+    const char* rest = line + (argv[2] - buf);  // komutun kalanı olduğu gibi gider
+    if (!link_.sendText(kLinkCommand, static_cast<FaceId>(argv[1][0]), rest)) say("uzak komut gonderilemedi");
     return true;
   }
   if (strcmp(argv[0], "dur") == 0) {

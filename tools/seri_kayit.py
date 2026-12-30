@@ -13,8 +13,10 @@ aynı bilgisayardaki kartların olayları tek bir zaman ekseninde karşılaştı
 Çalışırken klavyeden komut gönderilir:  <düğüm> <komut>
    B iste A ping 200 100   -> B, A'dan 100 ping ister
    B dugum kapat           -> B arızalanmış gibi susar
-   hepsi durum             -> bu bilgisayardaki bütün kartlara "durum"
+   A komsu B               -> A bu bilgisayara takılı değilse komut kablosuz gider
+   hepsi durum             -> dört karta da "durum"
 Komutlar CSV'ye "CMD" olayı olarak yazılır. Çıkış: "cikis" yazın ya da Ctrl+C.
+Takılı olmayan kartın yalnızca komut yanıtları gelir; paket paket kaydı yalnızca takılı kartlardan alınır.
 """
 import argparse
 import datetime
@@ -33,6 +35,7 @@ except ImportError:
 HEADER = "pc_ms,t_ms,node,ev,pkt,name,nonce,face,val,info"
 RASPBERRY_PI = 0x2E8A  # Pico'ların USB üretici kimliği (Bluetooth vb. portlardan ayırmak için)
 HARF = re.compile(r"^(?:# ([A-Z]) |\d+,([A-Z]),)")  # kartın her satırında kendi harfi yazar
+DUGUMLER = "ABCD"  # dört kartlı düzen
 TURKCE = str.maketrans("ığüşöçİĞÜŞÖÇ", "igusocIGUSOC")  # "düğüm kapat" yazılırsa da çalışsın
 
 
@@ -99,8 +102,8 @@ def ozet(satir):
     return None
 
 
-def oku(kart, kayit, dur):
-    """Bir kartın satırlarını okur (kart başına bir iş parçacığı)."""
+def oku(kart, kayit, dur, ekran=print):
+    """Bir kartın satırlarını okur (kart başına bir iş parçacığı). ekran: önemli olayları gösteren işlev."""
     tampon = b""
     while not dur.is_set():
         try:
@@ -108,7 +111,7 @@ def oku(kart, kayit, dur):
             tampon += kart.seri.read(kart.seri.in_waiting or 1)
         except (serial.SerialException, OSError):  # kart çekildi
             kayit.yaz(f"{kayit.ms()},-,{kart.dugum or '?'},PORT,-,-,00000000,-,0,baglanti_koptu")
-            print(f"[{kart.dugum or kart.port}] KARTIN BAĞLANTISI KOPTU ({kart.port})")
+            ekran(f"[{kart.dugum or kart.port}] KARTIN BAĞLANTISI KOPTU ({kart.port})")
             return
         while b"\n" in tampon:
             ham, tampon = tampon.split(b"\n", 1)
@@ -120,12 +123,12 @@ def oku(kart, kayit, dur):
                 kart.dugum = harf.group(1) or harf.group(2)
             if satir.startswith("#"):
                 kayit.yaz(f"# {kayit.ms()} {satir.lstrip('# ')}")
-                print(satir)
+                ekran(satir)
             else:
                 kayit.yaz(f"{kayit.ms()},{satir}")
                 gosterilecek = ozet(satir)
                 if gosterilecek:
-                    print(gosterilecek)
+                    ekran(gosterilecek)
 
 
 def portlari_listele():
@@ -157,22 +160,36 @@ def kartlari_tani(kartlar, sure=20.0):
         print(f"UYARI: iki kart da {h} olduğunu söylüyor. Birine yanlış .uf2 yüklenmiş.")
 
 
+def komut_yolla(dugum, komut, kartlar, kayit):
+    """Komutu karta yazar. Kart bu bilgisayarda değilse takılı bir kart onu kablosuz iletir ("uzak A ...")."""
+    takili = [k for k in kartlar if k.dugum]
+    kart = next((k for k in takili if k.dugum == dugum), None)
+    if kart is None and not takili:
+        print("Komutu iletecek kart yok.")
+        return
+    kayit.yaz(f"{kayit.ms()},-,{dugum},CMD,-,-,00000000,-,0,{komut.replace(',', ' ')}")
+    try:
+        if kart:
+            kart.gonder(komut)
+        else:
+            takili[0].gonder(f"uzak {dugum} {komut}")
+    except (serial.SerialException, OSError) as e:
+        print(f"[{dugum}] komut gönderilemedi: {e}")
+
+
 def komut_isle(satir, kartlar, kayit):
     parca = satir.translate(TURKCE).split(maxsplit=1)
     if len(parca) != 2:
         print("Biçim: <düğüm> <komut>   ör. B iste A ping 200 100   |   hepsi durum   |   cikis")
         return
     hedef, komut = parca[0].upper(), parca[1].strip()
-    secilen = [k for k in kartlar if k.dugum and (hedef == "HEPSI" or k.dugum == hedef)]
-    if not secilen:
-        takili = ", ".join(sorted(k.dugum for k in kartlar if k.dugum)) or "yok"
-        print(f"{hedef} bu bilgisayarda değil. Takılı olanlar: {takili}")
-    for k in secilen:
-        kayit.yaz(f"{kayit.ms()},-,{k.dugum},CMD,-,-,00000000,-,0,{komut.replace(',', ' ')}")
-        try:
-            k.gonder(komut)
-        except (serial.SerialException, OSError) as e:
-            print(f"[{k.dugum}] komut gönderilemedi: {e}")
+    if hedef != "HEPSI" and hedef not in DUGUMLER:
+        print(f"Düğüm adı {', '.join(DUGUMLER)} ya da hepsi olmalı.")
+        return
+    for dugum in DUGUMLER if hedef == "HEPSI" else hedef:
+        if not any(k.dugum == dugum for k in kartlar):
+            print(f"[{dugum}] bu bilgisayarda değil, komut kablosuz gönderiliyor")
+        komut_yolla(dugum, komut, kartlar, kayit)
 
 
 def main():
