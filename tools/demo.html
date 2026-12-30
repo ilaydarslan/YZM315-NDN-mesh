@@ -20,7 +20,9 @@
   .halka { fill: #20242b; stroke: var(--soluk); stroke-width: 9; transition: stroke .25s, fill .25s; }
   .acik .halka { stroke: var(--yesil); }
   .kapali .halka, .kablo .halka { stroke: var(--kirmizi); fill: #3a1d20; }
-  .baglaniyor .halka { stroke: var(--veri); stroke-dasharray: 22 14; }
+  .baglaniyor .halka { stroke: var(--veri); stroke-dasharray: 22 14; animation: don 3s linear infinite; }
+  @keyframes don { to { stroke-dashoffset: -108; } }
+  .baglaniyor .kart { fill: var(--veri); font-weight: 600; }
   .harf { font-size: 96px; font-weight: 700; fill: var(--yazi); text-anchor: middle; dominant-baseline: central; }
   .ad { font-size: 34px; font-weight: 600; fill: var(--yazi); text-anchor: middle; }
   .kart { font-size: 27px; fill: var(--soluk); text-anchor: middle; }
@@ -70,7 +72,8 @@
 </footer>
 <script>
 const YER = {A: [270, 320], B: [800, 140], C: [800, 500], D: [1330, 320]};
-const KART_YAZISI = {acik: "", kapali: "KAPALI", kablo: "KABLOSU ÇEKİLDİ", baglaniyor: "ağa bağlanıyor", bilinmiyor: ""};
+const KART_YAZISI = {kapali: "KAPALI", kablo: "KABLOSU ÇEKİLDİ", baglaniyor: "ağa bağlanıyor"};
+const GOREV = {A: "sıcaklığı ölçer", B: "", C: "", D: "veriyi ister"};
 const ADIM_MS = 210;  // çizimdeki paket yavaşlatılmıştır; gerçekte gidiş dönüş 0,1 saniye sürer
 const $ = id => document.getElementById(id);
 const KAPALI = ["kapali", "kablo", "baglaniyor"];
@@ -105,7 +108,7 @@ function ayrinti(metin, kotu = false) {
 function dugumDurumu(d, durum) {
   dugumler[d] = durum;
   $(d).setAttribute("class", durum + ("BC".includes(d) ? " tikla" : ""));
-  if ("BC".includes(d)) $(d).querySelector(".kart").textContent = KART_YAZISI[durum];
+  $(d).querySelector(".kart").textContent = KART_YAZISI[durum] ?? GOREV[d];
   baglariCiz();
 }
 
@@ -129,8 +132,10 @@ const OLAY = {
     dugumDurumu(o.dugum, o.durum);
     if (o.durum === "kablo") yaz(`${o.dugum} kartının kablosu çekildi`, "kotu");
     if (o.durum === "kapali") yaz(`${o.dugum} kartı kapandı`, "kotu");
-    if (o.durum === "acik" && KAPALI.includes(once)) yaz(`${o.dugum} kartı yeniden ağda`, "iyi");
-    if (o.dugum === yol && KAPALI.includes(o.durum)) ayrinti(`${o.dugum} yanıt vermiyor`, true);
+    if (o.durum === "baglaniyor") yaz(`${o.dugum} kartı ağa bağlanıyor`);
+    if (o.durum === "acik") yaz(o.dugum === "A" ? "A kartından veri geliyor" : `${o.dugum} kartı ${once === "kapali" ? "yeniden açıldı" : "ağa bağlandı"}`, "iyi");
+    if (o.dugum === "D" && KAPALI.includes(o.durum)) ayrinti("D ağda değil, istek gönderemiyor", true);
+    else if (o.dugum === yol && KAPALI.includes(o.durum)) ayrinti(`${o.dugum} yanıt vermiyor`, true);
   },
   yol(o) {
     yol = o.ara;

@@ -117,11 +117,13 @@ başka bir klasöre taşıyın.
 
 ## 6. Demo
 
-1. Kartlar 4. bölümdeki gibi takılıyken proje klasöründeki `demo_baslat.bat` dosyasına çift tıklayın. Tarayıcıda ağın
-   çizimi açılır; F11 tam ekran yapar.
-2. Yeşil ve kalın çizgi, verinin şu an geçtiği yoldur. O yoldaki ara kartın (B ya da C) USB kablosunu çekin.
-3. Kart kırmızı olur, 2-4 saniye sonra yol öbür karta geçer. Ekranda "saniyede toparlandı" yazar.
-4. Kabloyu geri takın. Kart birkaç saniyede ağa döner ve yeniden yeşil olur.
+1. B, C ve D'yi laptopa, A'yı powerbank'e takın. Telefonun hotspot'u daha kapalı olsun.
+2. Proje klasöründeki `demo_baslat.bat` dosyasına çift tıklayın. Tarayıcıda ağın çizimi açılır; F11 tam ekran yapar.
+   Kartlar turuncudur ve "ağa bağlanıyor" yazar.
+3. Hotspot'u açın. Yarım dakika içinde kartların ışığı yanar, ekranda yeşil olurlar ve sıcaklık akmaya başlar.
+4. Yeşil ve kalın çizgi, verinin şu an geçtiği yoldur. O yoldaki ara kartın (B ya da C) USB kablosunu çekin. Kart
+   kırmızı olur, 2-4 saniye sonra yol öbür karta geçer ve "saniyede toparlandı" yazar.
+5. Kabloyu geri takın ve kart yeniden yeşil olana kadar bekleyin. İki ara kart aynı anda kapalıysa veri gelmez.
 
 Kablo çekmeden göstermek için ekrandaki B'nin ya da C'nin üstüne tıklayın: kart susar, bir daha tıklayınca açılır.
-Siyah pencereyi kapatmak programı durdurur.
+Siyah pencere programın kendisidir: kapatılırsa sayfada "Program kapalı" yazar.

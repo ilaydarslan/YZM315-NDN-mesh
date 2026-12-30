@@ -2,11 +2,12 @@
 """demo.py - Ağı tarayıcıda canlı gösterir (demo videosu ve sınıfta gösterim için).
 
   python tools/demo.py        kartları bulur, http://127.0.0.1:8315 sayfasını açar. Çıkış: Ctrl+C
+  demo_baslat.bat             aynısı, çift tıklayarak
 
-B, C ve D bu bilgisayara takılı olmalıdır; A herhangi bir USB gücünde durabilir. Ekranda D'nin istekleri, verinin
-hangi ara düğümden geçtiği, kapanan kart ve ağın kaç saniyede toparlandığı görünür. Kablosu çekilip yeniden takılan
-kart kendiliğinden tanınır. B'nin ya da C'nin üstüne tıklamak o kartı susturur ya da yeniden açar.
-Bütün olaylar olcumler/demo.csv dosyasına da yazılır.
+B, C ve D bu bilgisayara takılı olmalıdır; A herhangi bir USB gücünde durabilir. Ekranda kartların ağa bağlanması,
+D'nin istekleri, verinin hangi ara düğümden geçtiği, kapanan kart ve ağın kaç saniyede toparlandığı görünür. Kartlar
+program açıkken takılıp çıkarılabilir. B'nin ya da C'nin üstüne tıklamak o kartı susturur ya da yeniden açar.
+Bütün olaylar build/demo.csv dosyasına da yazılır.
 """
 import argparse
 import http.server
@@ -16,6 +17,7 @@ import queue
 import re
 import sys
 import threading
+import time
 import webbrowser
 
 import seri_kayit as sk
@@ -36,6 +38,7 @@ class Ag:
         self.istenen = self.gelen = 0
         self.getiren = None    # son Data'yı D'ye getiren komşu
         self.ariza = None      # (kapanan ara düğüm, kapandığı an)
+        self.son_veri = 0.0    # D'ye son verinin geldiği an
 
     def dinle(self):
         kuyruk = queue.Queue()
@@ -60,6 +63,12 @@ class Ag:
         if durum in ("kapali", "kablo") and d == self.yol:
             self.ariza = (d, ms)
         self.yolla("dugum", dugum=d, durum=durum)
+
+    def a_sustu_mu(self, ms):
+        """A bu bilgisayara takılı değildir, yalnızca verisinden tanınır: 5 saniye veri gelmezse durumu bilinmez."""
+        with self.kilit:
+            if self.dugumler["A"] == "acik" and time.monotonic() - self.son_veri > 5:
+                self.dugum("A", "bilinmiyor", ms)
 
     def yol_degisti(self, ara):
         if ara != self.yol:
@@ -109,6 +118,7 @@ class Ag:
 
     def veri_geldi(self, ms, ad, deger, bilgi):
         self.gelen += 1
+        self.son_veri = time.monotonic()
         ara, self.getiren = self.getiren, None  # None: D'nin kendi önbelleğinden
         if ara:
             self.dugum("A", "acik", ms)
@@ -134,11 +144,13 @@ class CanliKayit(sk.Kayit):
 
 def kartlari_izle(ag, kayit, dur):
     """Takılan her kartı okumaya başlar, çekileni bırakır; yeniden takılırsa yeniden tanır."""
-    acik = {}  # port -> (kart, okuyan iş parçacığı)
+    acik = {}    # port -> (kart, okuyan iş parçacığı)
+    harfler = {}  # port -> çekilen kartın harfi; aynı kart aynı porta geri gelir
     while not dur.is_set():
         for port, (kart, okuyan) in list(acik.items()):
             if not okuyan.is_alive():
                 kart.seri.close()
+                harfler[port] = kart.dugum
                 del acik[port]
         for p in sk.list_ports.comports():
             if p.device in acik or (p.vid, p.pid) not in WIFI_LI_PICO:
@@ -148,11 +160,20 @@ def kartlari_izle(ag, kayit, dur):
                 kart.gonder("sifirla")  # önceki denemeden kalan bir ayar (susturulmuş kart gibi) kalmasın
             except (sk.serial.SerialException, OSError):
                 continue  # kart daha hazır değil, yarım saniye sonra yeniden denenir
+            if harfler.get(p.device):
+                with ag.kilit:
+                    ag.dugum(harfler[p.device], "baglaniyor", kayit.ms())
             okuyan = threading.Thread(target=sk.oku, args=(kart, kayit, dur, lambda *_: None), daemon=True)
             okuyan.start()
             acik[p.device] = (kart, okuyan)
         ag.kartlar = [kart for kart, _ in acik.values()]
+        ag.a_sustu_mu(kayit.ms())
         dur.wait(0.5)
+
+
+class Sunucu(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False  # Windows'ta True ise ikinci bir kopya aynı porta bağlanabilir
 
 
 class Istek(http.server.BaseHTTPRequestHandler):
@@ -211,17 +232,22 @@ def main():
         akis.reconfigure(encoding="utf-8")  # yönlendirilince Türkçe harfler hata vermesin
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8315)
-    ap.add_argument("--cikti", default="olcumler/demo.csv", help="kayıt dosyası (varsa üzerine yazılmaz)")
+    ap.add_argument("--cikti", default="build/demo.csv", help="kayıt dosyası (varsa üzerine yazılmaz)")
     ap.add_argument("--sayfa-acma", action="store_true", help="tarayıcıyı kendiliğinden açma")
     a = ap.parse_args()
 
+    adres = f"http://127.0.0.1:{a.port}"
+    try:
+        sunucu = Sunucu(("127.0.0.1", a.port), Istek)
+    except OSError:
+        print(f"Canlı ekran zaten açık: {adres}")
+        if not a.sayfa_acma:
+            webbrowser.open(adres)
+        return
     Istek.ag = Ag()
     Istek.kayit = CanliKayit(sk.bos_ad(a.cikti), Istek.ag)
-    sunucu = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), Istek)
-    sunucu.daemon_threads = True
     dur = threading.Event()
     threading.Thread(target=kartlari_izle, args=(Istek.ag, Istek.kayit, dur), daemon=True).start()
-    adres = f"http://127.0.0.1:{a.port}"
     print(f"Canlı ağ ekranı: {adres}   (tam ekran: F11, çıkış: bu pencerede Ctrl+C)", flush=True)
     if not a.sayfa_acma:
         webbrowser.open(adres)
